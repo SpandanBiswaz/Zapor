@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Zapor.App</RootNamespace>
+    <AssemblyName>Zapor.App</AssemblyName>
+    <LangVersion>12.0</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Logo placeholder: once Assets\zapor.ico is provided, uncomment the line below -->
+    <!-- <ApplicationIcon>Assets\zapor.ico</ApplicationIcon> -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Zapor.Core\Zapor.Core.csproj" />
+    <ProjectReference Include="..\Zapor.Network\Zapor.Network.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,8 @@
+# Cloudflare Pages configuration for zapor.pages.dev
+# Placed at the repository root so wrangler.toml is never served publicly.
+# Deploy from repo root:
+#   npx wrangler pages deploy web-blocked --project-name=zapor
+
+name = "zapor"
+compatibility_date = "2026-12-21"
+pages_build_output_dir = "web-blocked"

@@ -1,0 +1,15 @@
+# ZAPOR LOGO PLACEHOLDER
+# ======================
+# Replace this slot later with the final Zapor (Запор — "bolt / lock") mark.
+#
+# Suggested deliverables when ready:
+#   - assets/zapor-logo.svg        (monochrome + #3B82F6 accent, square viewBox 0 0 64 64)
+#   - src/Zapor.App/Assets/zapor.ico  (multi-size Windows icon: 16, 24, 32, 48, 64, 256)
+#   - web-blocked/assets/zapor-logo.svg (for zapor.pages.dev and /blocked)
+#
+# Current UI integration points:
+#   - WPF Dashboard:  src/Zapor.App/Views/MainWindow.xaml       (x:Name="LogoPlaceholderSlot")
+#   - Blocked Screen: src/Zapor.App/Views/BlockedOverlayWindow.xaml (x:Name="BlockedLogoPlaceholderSlot")
+#   - Web Root:       web-blocked/index.html                    (<span id="logo-slot">)
+#   - Web Blocked:    web-blocked/blocked/index.html            (<span id="logo-slot">)
+#   - Offline HTML:   src/Zapor.Network/Fallback/blocked-offline.html (<span id="logo-slot">)

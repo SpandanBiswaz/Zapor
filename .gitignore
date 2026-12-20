@@ -1,0 +1,59 @@
+# .NET / Visual Studio
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+.vs/
+*.user
+*.userosscache
+*.suo
+*.sln.docstates
+*.nupkg
+*.snupkg
+*.pidb
+*.booproj
+*.svclog
+*.cache
+TestResults/
+coverage/
+publish/
+dist/
+out/
+
+# Generated binaries / installers (do not commit)
+*.exe
+*.msi
+*.msix
+*.msixbundle
+*.dll
+*.pdb
+
+# Node / Cloudflare Wrangler
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+*.local
+
+# Firebase / secrets (never commit keys)
+google-services.json
+GoogleService-Info.plist
+firebase-service-account*.json
+*.pem
+*.key
+.env
+.env.*
+
+# IDE / OS
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Zapor local runtime state
+zapor-state.json
+zapor-allowlist.local.json
+hosts.backup.*

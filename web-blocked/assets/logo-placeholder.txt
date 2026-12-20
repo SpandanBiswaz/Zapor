@@ -1,0 +1,4 @@
+# Replace this placeholder with web-blocked/assets/zapor-logo.svg once finalized.
+# Referenced inside <span id="logo-slot"> in:
+#   - web-blocked/index.html
+#   - web-blocked/blocked/index.html
