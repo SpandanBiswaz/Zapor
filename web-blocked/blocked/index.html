@@ -3,21 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BLOCKED! — Zapor</title>
+  <title>BLOCKED! — ZAPOR</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
   <main class="page-shell">
     <section class="card card--centered">
-      <!-- Logo placeholder: replace with Zapor bolt/lock SVG later -->
-      <span id="logo-slot" aria-label="Zapor logo placeholder">LOGO</span>
+      <span id="logo-slot">
+        <img class="logo-img" src="/assets/zapor-logo.png" alt="Zapor purple Z logo" width="72" height="72">
+      </span>
 
       <h1 class="headline">BLOCKED!</h1>
       <p class="sub-message">Spandan thinks it's bad to be distracted</p>
 
-      <p id="blocked-status" class="status-box">
-        Blocked: unknown — Deep Focus Timer reset to 00:00
-      </p>
+      <div class="status-stack">
+        <p id="blocked-site" class="status-box">Blocked: unknown</p>
+        <p id="deep-reset-status" class="status-box status-box--reset">Deep Focus Timer reset to 00:00</p>
+      </div>
 
       <p id="roast-message" class="roast-copy">
         Spandan is watching your Deep Focus timer burn to 00:00...

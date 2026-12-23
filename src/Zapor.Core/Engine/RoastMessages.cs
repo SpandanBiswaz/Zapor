@@ -12,7 +12,11 @@ public static class RoastMessages
     [
         "Spandan is watching your Deep Focus timer burn to 00:00...",
         "Nice try. Spandan wrote this bolt to stay locked.",
-        "Go back to studying before Spandan resets your streak again."
+        "Go back to studying before Spandan resets your streak again.",
+        "Bro really tried to sneak past the bolt. Back to the books.",
+        "Spandan didn't spend his night coding this so you could watch Reels.",
+        "Your Deep Focus timer just vaporized. Was it worth it?",
+        "Task failed successfully: you got caught by your own blocker."
     ];
 
     private static int _cursor;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BLOCKED! — Zapor (Offline Fallback)</title>
+  <title>BLOCKED! — ZAPOR (Offline Fallback)</title>
   <style>
     :root {
       color-scheme: dark;
@@ -11,10 +11,16 @@
       --surface: #14171d;
       --surface-elevated: #1c2029;
       --border: #262b36;
-      --accent: #3b82f6;
+      --accent: #8b5cf6;
+      --accent-hover: #a78bfa;
+      --accent-tint: rgba(139, 92, 246, 0.14);
       --text: #f3f4f6;
       --muted: #9ca3af;
       --danger: #ef4444;
+      --danger-tint: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.35);
+      --font-ui: "Space Grotesk", "Plus Jakarta Sans", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -23,42 +29,49 @@
       place-items: center;
       padding: 24px;
       background: var(--bg);
+      background-image: radial-gradient(ellipse 75% 50% at 50% -10%, var(--accent-tint), transparent 65%);
       color: var(--text);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-family: var(--font-ui);
     }
     .card {
-      width: min(560px, 100%);
-      padding: 36px;
-      border-radius: 12px;
+      width: min(580px, 100%);
+      padding: 40px 34px;
+      border-radius: 14px;
       background: var(--surface);
       border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(139, 92, 246, 0.08);
       text-align: center;
     }
     #logo-slot {
       display: inline-grid;
       place-items: center;
-      width: 52px;
-      height: 52px;
-      margin-bottom: 20px;
-      border-radius: 10px;
-      background: var(--surface-elevated);
-      border: 1px dashed var(--border);
-      color: var(--muted);
-      font-size: 10px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      width: 64px;
+      height: 64px;
+      margin-bottom: 18px;
+      border-radius: 12px;
+      background: var(--accent-tint);
+      border: 1px solid rgba(139, 92, 246, 0.45);
+      color: var(--accent-hover);
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
     }
     h1 {
-      font-size: clamp(2.25rem, 6vw, 3.25rem);
+      font-size: clamp(2.4rem, 7vw, 3.4rem);
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.07em;
       color: var(--text);
       margin-bottom: 10px;
     }
     .sub {
       font-size: 1.05rem;
-      color: var(--accent);
+      color: var(--accent-hover);
       font-weight: 600;
+      margin-bottom: 22px;
+    }
+    .status-stack {
+      display: grid;
+      gap: 10px;
       margin-bottom: 20px;
     }
     .status {
@@ -66,33 +79,40 @@
       border-radius: 8px;
       background: var(--surface-elevated);
       border: 1px solid var(--border);
-      font-family: "Cascadia Code", Consolas, monospace;
+      font-family: var(--font-mono);
       font-size: 0.88rem;
       color: var(--text);
-      margin-bottom: 18px;
       word-break: break-word;
     }
+    .status--reset {
+      background: var(--danger-tint);
+      border-color: var(--danger-border);
+      color: #fca5a5;
+    }
     .roast {
-      min-height: 1.6em;
+      min-height: 2.8em;
       color: var(--muted);
       font-size: 0.95rem;
       line-height: 1.5;
     }
     .meta {
       margin-top: 22px;
-      font-size: 0.78rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
       color: var(--muted);
-      letter-spacing: 0.04em;
+      letter-spacing: 0.06em;
     }
   </style>
 </head>
 <body>
   <main class="card">
-    <!-- Logo placeholder: drop in Zapor bolt/lock SVG later -->
-    <span id="logo-slot" aria-label="Zapor logo placeholder">LOGO</span>
+    <span id="logo-slot" aria-label="Zapor mark">Z</span>
     <h1>BLOCKED!</h1>
     <p class="sub">Spandan thinks it's bad to be distracted</p>
-    <p id="status-line" class="status">Blocked: unknown — Deep Focus Timer reset to 00:00</p>
+    <div class="status-stack">
+      <p id="site-line" class="status">Blocked: unknown</p>
+      <p id="reset-line" class="status status--reset">Deep Focus Timer reset to 00:00</p>
+    </div>
     <p id="roast-line" class="roast">Spandan is watching your Deep Focus timer burn to 00:00...</p>
     <p class="meta">ZAPOR OFFLINE FALLBACK · 127.0.0.1</p>
   </main>
@@ -101,15 +121,26 @@
       const params = new URLSearchParams(window.location.search);
       const rawSite = (params.get("site") || "unknown").trim();
       const site = rawSite.slice(0, 128) || "unknown";
-      const statusEl = document.getElementById("status-line");
-      if (statusEl) {
-        statusEl.textContent = "Blocked: " + site + " — Deep Focus Timer reset to 00:00";
+      const deepReset = params.get("deep_reset") !== "0";
+
+      const siteEl = document.getElementById("site-line");
+      if (siteEl) {
+        siteEl.textContent = "Blocked: " + site;
+      }
+
+      const resetEl = document.getElementById("reset-line");
+      if (resetEl && !deepReset) {
+        resetEl.style.display = "none";
       }
 
       const roasts = [
         "Spandan is watching your Deep Focus timer burn to 00:00...",
         "Nice try. Spandan wrote this bolt to stay locked.",
-        "Go back to studying before Spandan resets your streak again."
+        "Go back to studying before Spandan resets your streak again.",
+        "Bro really tried to sneak past the bolt. Back to the books.",
+        "Spandan didn't spend his night coding this so you could watch Reels.",
+        "Your Deep Focus timer just vaporized. Was it worth it?",
+        "Task failed successfully: you got caught by your own blocker."
       ];
       let idx = 0;
       const roastEl = document.getElementById("roast-line");

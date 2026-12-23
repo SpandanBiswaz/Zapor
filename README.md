@@ -1,36 +1,67 @@
-# Zapor (Запор) — Base Scaffold v1.0
+# ZAPOR
 
-An open-source, allowlist-first (**default deny**) distractor blocker designed for zero bloat and high-friction lockdown.
+Default-deny study lockdown for **Windows & Android** — open-source, allowlist-first, and built for zero bloat and high-friction focus discipline.
 
-> **Status:** Base scaffold only. No `.exe`, installer, or release binaries have been built yet.
+> **Status:** `v1.0` in development — base scaffold and live web frontend (`zapor.pages.dev`). No `.exe`, installer, or release binaries have been built yet.
+
+## Brand & Theme
+
+- **Brand Name:** `ZAPOR`
+- **Palette (Kazhdyy Dark-Slate, Purple Accent):**
+  - Background: `#111318`
+  - Surface: `#14171D`
+  - Elevated Surface: `#1C2029`
+  - Subtle Border: `#262B36`
+  - Primary Accent: `#8B5CF6`
+  - Accent Hover / Glow: `#A78BFA`
+  - Subtle Accent Tint: `rgba(139, 92, 246, 0.14)`
+- **Typography:** Space Grotesk / Plus Jakarta Sans UI stacks + JetBrains Mono / Cascadia Code for timers and status badges (CSP-safe, offline-ready).
+- **Logo:** Custom purple **Z** mark located at [`web-blocked/assets/zapor-logo.png`](web-blocked/assets/zapor-logo.png) with matching favicons in [`web-blocked/assets/favicon.png`](web-blocked/assets/favicon.png) and [`web-blocked/favicon.ico`](web-blocked/favicon.ico).
 
 ## Architecture
 
-- **`src/Zapor.Core`** (`.NET 8`): Dual-timer engine, session state machine, allowlist model, Firestore sync schema/stub, and GitHub Releases auto-updater skeleton.
-- **`src/Zapor.Watcher`** (`.NET 8 Windows`): Background Windows Service skeleton (designed with auto-restart recovery) for monitoring active windows/processes and enforcing app blocks.
-- **`src/Zapor.Network`** (`.NET 8`): Loopback (`127.0.0.1`) domain interceptor, hosts-file guard contract, 302 redirect server stub to `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1`, and offline fallback HTML.
-- **`src/Zapor.App`** (`.NET 8 WPF`): Zero-bloat desktop shell matching the Kazhdyy dark-slate aesthetic (`#111318`, `#14171D`, `#1C2029`, `#3B82F6`) plus the fullscreen `BLOCKED!` overlay window and high-friction stop dialog.
-- **`web-blocked/`**: Zero-dependency static site for `zapor.pages.dev` and `/blocked`, configured for Cloudflare Pages via `wrangler.toml`.
+```text
+Zapor/
+├── src/
+│   ├── Zapor.Core/        # .NET 8 — Dual-timer engine, session state machine, RoastMessages, Firebase sync & auto-update stubs
+│   ├── Zapor.Watcher/     # .NET 8 Windows Service — Background watchdog & process/app blocker contracts
+│   ├── Zapor.Network/     # .NET 8 — Loopback (127.0.0.1) redirect server stub, hosts-file guard contract & offline fallback HTML
+│   └── Zapor.App/         # .NET 8 WPF — Dark-slate desktop shell, fullscreen BLOCKED! overlay & StrictStopDialog
+├── web-blocked/           # Zero-dependency static site for zapor.pages.dev & /blocked
+│   ├── assets/            # styles.css, landing.js, blocked.js, zapor-logo.png, favicon.png
+│   ├── blocked/           # /blocked?site=<domain>&deep_reset=1 page
+│   ├── _headers           # Strict CSP & security headers
+│   ├── favicon.ico
+│   └── index.html         # Main Zapor landing page with interactive block preview
+├── AGENTS.md              # Instructions and rules for AI coding agents
+├── SELF.md                # Living project memory, decisions & roadmap
+├── Zapor.sln
+└── wrangler.toml          # Cloudflare Pages config (kept at repo root, never served publicly)
+```
+
+## Core Features
+
+- **Default-Deny Allowlist:** Only explicitly approved apps and domains stay reachable while locked; everything else is blocked by default.
+- **Dual-Timer System:**
+  - **Current Focus Time:** Counts down in `CustomTimer` mode or up in `StrictStopwatch` mode. Does **not** reset on slip-ups.
+  - **Deep Focus Time:** Tracks continuous unbroken focus. Resets to `00:00` immediately whenever a block screen or blocked domain is triggered.
+- **Fullscreen Anti-Bypass Lockdown:** Read-only config during active sessions, no easy quit button, `CustomTimer` locked until `00:00`, and high-friction exit confirmation via `StrictStopDialog`.
+- **Real Browser Redirect:** Loopback (`127.0.0.1`) interception redirects blocked domains to `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1`, with a self-contained offline fallback page at [`src/Zapor.Network/Fallback/blocked-offline.html`](src/Zapor.Network/Fallback/blocked-offline.html).
+- **Auto-Update via GitHub Releases:** Lightweight update service contract backed by GitHub Releases.
+- **Cross-Platform Firebase Sync:** Shared Firestore document schema designed to sync allowlists, lock state, and Deep Focus streaks between Windows and Android.
 
 ## Cloudflare Pages Deployment
 
-From the repository root:
+From the repository root (keep `wrangler.toml` at the root so it is never served publicly):
 
-```powershell
+```bash
 npx wrangler pages deploy web-blocked --project-name=zapor
 ```
 
-## Logo Placeholder
+## Roadmap
 
-No logo asset has been generated yet. See [assets/logo-placeholder.txt](assets/logo-placeholder.txt) for exact drop-in slots across the WPF app, offline fallback page, and `zapor.pages.dev`.
-
-## Design Notes
-
-- **Dual Timers**
-  - **Current Focus Time:** Counts down in `CustomTimer` mode or up in `StrictStopwatch` mode. Does **not** reset on slip-ups.
-  - **Deep Focus Time:** Tracks continuous unbroken focus. Resets to `00:00` immediately whenever a block screen or blocked domain is triggered.
-- **Anti-Bypass Friction**
-  - No quit button during active lockdown.
-  - Allowlist and mode settings are strictly read-only while locked.
-  - `CustomTimer` cannot be exited before `00:00`.
-  - `StrictStopwatch` requires high-friction confirmation via `StrictStopDialog`.
+1. **v1.0 Base & Website** — Solution scaffold, dark-slate purple theme, live `zapor.pages.dev` landing page & `/blocked` screen *(in progress)*
+2. **Windows Enforcement** — Native `Zapor.Watcher` window/process hooks, IPC pipe, `Zapor.Network` hosts-file guard & loopback redirect server
+3. **Sync & Auto-Update** — Wire live Firestore sync and signed GitHub Releases updater
+4. **Windows Release** — First `.exe` build and installer once enforcement is complete
+5. **Android Companion** — Cross-platform mobile lockdown synced with Windows

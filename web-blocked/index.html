@@ -3,46 +3,176 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Zapor (Запор) — Allowlist-First Distractor Blocker</title>
+  <title>ZAPOR — Default-Deny Study Lockdown</title>
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-  <main class="page-shell">
-    <section class="card">
-      <div class="brand-row">
-        <!-- Logo placeholder: replace with Zapor bolt/lock SVG later -->
-        <span id="logo-slot" aria-label="Zapor logo placeholder">LOGO</span>
-        <div>
-          <div class="brand-title">ZAPOR · Запор</div>
-          <div class="brand-sub">Open-source · Default deny · Zero bloat</div>
+  <div class="landing-shell">
+    <header class="site-header">
+      <a class="nav-brand" href="/">
+        <span id="logo-slot">
+          <img class="logo-img" src="/assets/zapor-logo.png" alt="Zapor logo" width="38" height="38">
+        </span>
+        <span class="nav-brand-name">ZAPOR</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#demo">Try Demo</a>
+        <a class="nav-link" href="https://github.com/SpandanBiswaz/Zapor" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-logo-wrap">
+          <span id="logo-slot">
+            <img class="logo-img" src="/assets/zapor-logo.png" alt="Zapor purple Z logo" width="84" height="84">
+          </span>
         </div>
+
+        <div class="status-badge">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>v1.0 in development — open source</span>
+        </div>
+
+        <h1 class="hero-title">
+          Lock the distractions <span class="hero-title-accent">out.</span>
+        </h1>
+        <p class="hero-tagline">Default-Deny Study Lockdown for Windows &amp; Android</p>
+        <p class="body-copy">
+          Zapor is an open-source, allowlist-first distractor blocker engineered for zero bloat
+          and unbreakable focus friction. While a session is active, every app and domain not on
+          your allowlist is locked out by default.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn" href="https://github.com/SpandanBiswaz/Zapor" target="_blank" rel="noopener noreferrer">
+            View on GitHub
+          </a>
+          <a class="btn btn--secondary" href="/blocked?site=youtube.com&amp;deep_reset=1">
+            Preview /blocked Screen
+          </a>
+        </div>
+      </section>
+
+      <section id="features" class="section" aria-labelledby="features-heading">
+        <div class="section-header">
+          <h2 id="features-heading" class="section-title">Core Features</h2>
+          <span class="section-eyebrow">Built for zero-bloat lockdown</span>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <span class="feature-tag">ALLOWLIST</span>
+            <h3 class="feature-title">Default-Deny Allowlist</h3>
+            <p class="feature-desc">
+              Flip the model: only explicitly approved study apps and domains stay reachable.
+              Everything else is blocked the second a session locks.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-tag">TIMERS</span>
+            <h3 class="feature-title">Dual-Timer System</h3>
+            <p class="feature-desc">
+              Current Focus tracks your active session, while Deep Focus measures unbroken
+              discipline — resetting straight to 00:00 on any slip-up.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-tag">LOCKDOWN</span>
+            <h3 class="feature-title">Fullscreen Anti-Bypass</h3>
+            <p class="feature-desc">
+              Read-only config while locked, no easy quit button, watchdog recovery, and a
+              high-friction confirmation flow for strict sessions.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-tag">NETWORK</span>
+            <h3 class="feature-title">Real Browser Redirect</h3>
+            <p class="feature-desc">
+              Blocked domains intercept via loopback (127.0.0.1) and redirect straight to
+              zapor.pages.dev/blocked with an offline fallback page ready.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-tag">UPDATES</span>
+            <h3 class="feature-title">GitHub Releases Auto-Update</h3>
+            <p class="feature-desc">
+              Lightweight background update checks backed by signed GitHub Releases so your
+              blocker stays current with zero intrusive launchers.
+            </p>
+          </article>
+
+          <article class="feature-card">
+            <span class="feature-tag">SYNC</span>
+            <h3 class="feature-title">Cross-Platform Firebase Sync</h3>
+            <p class="feature-desc">
+              Shared Firestore sync schema designed to keep allowlists, active lock state,
+              and Deep Focus streaks synced between Windows and Android.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section id="demo" class="section" aria-labelledby="demo-heading">
+        <div class="section-header">
+          <h2 id="demo-heading" class="section-title">Interactive Block Preview</h2>
+          <span class="section-eyebrow">Live /blocked simulation</span>
+        </div>
+
+        <div class="demo-card">
+          <p class="demo-copy">
+            Type any distracting domain below and hit <strong>Test Block</strong> to jump straight
+            to the live <code>/blocked</code> screen with a simulated Deep Focus reset.
+          </p>
+
+          <div class="demo-controls">
+            <input
+              id="demo-domain-input"
+              class="demo-input"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              maxlength="128"
+              placeholder="youtube.com"
+              value="youtube.com"
+              aria-label="Distracting domain to test"
+            >
+            <button id="demo-test-btn" class="btn" type="button">Test Block</button>
+          </div>
+
+          <div class="demo-presets" aria-label="Quick example domains">
+            <span>Quick try:</span>
+            <button class="preset-chip" type="button" data-domain="youtube.com">youtube.com</button>
+            <button class="preset-chip" type="button" data-domain="instagram.com">instagram.com</button>
+            <button class="preset-chip" type="button" data-domain="reddit.com">reddit.com</button>
+            <button class="preset-chip" type="button" data-domain="x.com">x.com</button>
+          </div>
+
+          <p id="demo-preview-url" class="demo-preview-url">/blocked?site=youtube.com&amp;deep_reset=1</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-left">
+        <span>ZAPOR · Open-source study lockdown</span>
+        <span>·</span>
+        <a class="footer-link" href="https://github.com/SpandanBiswaz/Zapor" target="_blank" rel="noopener noreferrer">
+          github.com/SpandanBiswaz/Zapor
+        </a>
       </div>
+      <span class="footer-roadmap">Roadmap: Windows first → Android next</span>
+    </footer>
+  </div>
 
-      <h1 class="hero-title">Lock the distractions out.</h1>
-      <p class="body-copy">
-        Zapor is an aggressive, allowlist-first distractor blocker built for unbreakable
-        lockdown friction. While a session is active, every app and domain not on your
-        allowlist is blocked by default.
-      </p>
-
-      <div class="pillars">
-        <div class="pillar">
-          <strong>Allowlist-First:</strong>
-          <span>Only explicitly approved apps and domains stay reachable.</span>
-        </div>
-        <div class="pillar">
-          <strong>Dual Timers:</strong>
-          <span>Current Focus Time keeps running; Deep Focus Time resets to 00:00 on slip-ups.</span>
-        </div>
-        <div class="pillar">
-          <strong>High-Friction Lockdown:</strong>
-          <span>Read-only config while locked, no easy quit button, and local 127.0.0.1 redirect fallback.</span>
-        </div>
-      </div>
-
-      <a class="btn" href="/blocked?site=example.com&amp;deep_reset=1">Preview /blocked Screen</a>
-      <p class="meta-foot">zapor.pages.dev · Base Scaffold v1.0</p>
-    </section>
-  </main>
+  <script src="/assets/landing.js" defer></script>
 </body>
 </html>
