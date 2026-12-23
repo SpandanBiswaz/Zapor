@@ -6,8 +6,9 @@
     <Color x:Key="SurfaceColor">#14171D</Color>
     <Color x:Key="SurfaceElevatedColor">#1C2029</Color>
     <Color x:Key="BorderSubtleColor">#262B36</Color>
-    <Color x:Key="AccentColor">#3B82F6</Color>
-    <Color x:Key="AccentHoverColor">#2563EB</Color>
+    <Color x:Key="AccentColor">#8B5CF6</Color>
+    <Color x:Key="AccentHoverColor">#A78BFA</Color>
+    <Color x:Key="AccentTintColor">#248B5CF6</Color>
     <Color x:Key="TextPrimaryColor">#F3F4F6</Color>
     <Color x:Key="TextSecondaryColor">#9CA3AF</Color>
     <Color x:Key="DangerColor">#EF4444</Color>
@@ -18,6 +19,7 @@
     <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
     <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentTintBrush" Color="{StaticResource AccentTintColor}" />
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
     <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
