@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="zapor-banner-title zapor-banner-desc">
+  <title id="zapor-banner-title">ZAPOR</title>
+  <desc id="zapor-banner-desc">Default-deny study lockdown for Windows &amp; Android</desc>
+
+  <defs>
+    <!-- Primary radial purple glow -->
+    <radialGradient id="purpleGlow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#8B5CF6" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#111318" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Soft secondary lavender highlight -->
+    <radialGradient id="lavenderCore" cx="50%" cy="42%" r="24%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Wordmark vertical gradient -->
+    <linearGradient id="wordmarkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DDD6FE" />
+    </linearGradient>
+
+    <!-- Accent hairline gradient -->
+    <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0" />
+      <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Subtle background dot pattern -->
+    <pattern id="dotGrid" x="0" y="0" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="14" cy="14" r="1" fill="#262B36" fill-opacity="0.85" />
+    </pattern>
+
+    <!-- Top edge highlight -->
+    <linearGradient id="topEdge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#262B36" stop-opacity="0" />
+      <stop offset="50%" stop-color="#8B5CF6" stop-opacity="0.6" />
+      <stop offset="100%" stop-color="#262B36" stop-opacity="0" />
+    </linearGradient>
+
+    <clipPath id="bannerClip">
+      <rect x="1" y="1" width="1198" height="318" rx="18" ry="18" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    <!-- Base dark-slate background -->
+    <rect width="1200" height="320" fill="#111318" />
+
+    <!-- Subtle surface dot grid -->
+    <rect width="1200" height="320" fill="url(#dotGrid)" />
+
+    <!-- Purple radial glow layers -->
+    <rect width="1200" height="320" fill="url(#purpleGlow)" />
+    <rect width="1200" height="320" fill="url(#lavenderCore)" />
+
+    <!-- Top subtle purple sheen -->
+    <rect x="180" y="1" width="840" height="2" fill="url(#topEdge)" />
+
+    <!-- Subtle corner tech brackets -->
+    <path d="M 38 66 L 38 40 L 64 40" fill="none" stroke="#8B5CF6" stroke-opacity="0.4" stroke-width="2" stroke-linecap="square" />
+    <path d="M 1136 40 L 1162 40 L 1162 66" fill="none" stroke="#8B5CF6" stroke-opacity="0.4" stroke-width="2" stroke-linecap="square" />
+    <path d="M 38 254 L 38 280 L 64 280" fill="none" stroke="#262B36" stroke-width="2" stroke-linecap="square" />
+    <path d="M 1136 280 L 1162 280 L 1162 254" fill="none" stroke="#262B36" stroke-width="2" stroke-linecap="square" />
+
+    <!-- Top status eyebrow pill -->
+    <g transform="translate(600, 66)">
+      <rect x="-126" y="-15" width="252" height="30" rx="15" fill="#1C2029" fill-opacity="0.92" stroke="#8B5CF6" stroke-opacity="0.4" stroke-width="1" />
+      <circle cx="-106" cy="0" r="3.5" fill="#A78BFA" />
+      <text x="6" y="4" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="2.2" fill="#A78BFA">DEFAULT-DENY LOCKDOWN</text>
+    </g>
+
+    <!-- Bold custom geometric vector wordmark: ZAPOR (centered around x=600, y=156) -->
+    <!-- Total width ~530px, height 76px, starting x=335, y=116 -->
+    <g fill="url(#wordmarkGrad)" transform="translate(335, 114)">
+      <!-- Z -->
+      <path d="M 0 0 H 82 V 16 L 26 62 H 82 V 78 H 0 V 62 L 56 16 H 0 Z" />
+      <!-- A -->
+      <path d="M 108 78 L 142 0 H 164 L 198 78 H 176 L 168 58 H 138 L 130 78 Z M 144 43 H 162 L 153 20 Z" />
+      <!-- P -->
+      <path d="M 222 0 H 276 Q 302 0 302 26 Q 302 52 276 52 H 242 V 78 H 222 Z M 242 16 V 36 H 273 Q 282 36 282 26 Q 282 16 273 16 Z" />
+      <!-- O -->
+      <path d="M 326 39 Q 326 0 370 0 Q 414 0 414 39 Q 414 78 370 78 Q 326 78 326 39 Z M 347 39 Q 347 62 370 62 Q 393 62 393 39 Q 393 16 370 16 Q 347 16 347 39 Z" />
+      <!-- R -->
+      <path d="M 440 0 H 496 Q 522 0 522 25 Q 522 44 503 49 L 525 78 H 501 L 481 51 H 460 V 78 H 440 Z M 460 16 V 36 H 492 Q 502 36 502 26 Q 502 16 492 16 Z" />
+    </g>
+
+    <!-- Accent divider line -->
+    <rect x="390" y="218" width="420" height="1.5" fill="url(#lineGrad)" />
+
+    <!-- Subtitle -->
+    <text x="600" y="254" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="500" letter-spacing="0.4" fill="#9CA3AF">Default-deny study lockdown for Windows &amp; Android</text>
+  </g>
+
+  <!-- Subtle outer rounded border -->
+  <rect x="1" y="1" width="1198" height="318" rx="18" ry="18" fill="none" stroke="#262B36" stroke-width="2" />
+</svg>

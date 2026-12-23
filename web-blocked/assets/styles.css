@@ -17,6 +17,7 @@
   --danger: #ef4444;
   --danger-tint: rgba(239, 68, 68, 0.12);
   --danger-border: rgba(239, 68, 68, 0.35);
+  /* Optional alternate display font: 'Chakra Petch' */
   --font-ui: "Space Grotesk", "Plus Jakarta Sans", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, ui-monospace, SFMono-Regular, monospace;
 }
@@ -44,6 +45,29 @@ body {
 
 a {
   color: inherit;
+}
+
+h1,
+h2,
+h3,
+h4,
+.card,
+.feature-card,
+.demo-card,
+button,
+.btn {
+  font-family: var(--font-ui);
+}
+
+.mono,
+code,
+.status-badge,
+.feature-tag,
+.footer-roadmap,
+.status-box,
+.demo-preview-url,
+.meta-foot {
+  font-family: var(--font-mono);
 }
 
 /* Shared Layout */
