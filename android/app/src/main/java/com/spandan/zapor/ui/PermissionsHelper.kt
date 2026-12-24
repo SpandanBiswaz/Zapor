@@ -201,4 +201,35 @@ object PermissionsHelper {
             .distinctBy { it.packageName }
             .sortedBy { it.displayName.lowercase() }
     }
+
+    /**
+     * Filters [com.spandan.zapor.data.AllowlistConfig.DEFAULT_ALLOWED_APPS] to only packages
+     * actually installed on this device so the initial Allowlist stays clean.
+     */
+    fun resolveInstalledDefaultApps(context: Context): List<AllowedAppEntry> {
+        val pm = context.packageManager
+        return com.spandan.zapor.data.AllowlistConfig.DEFAULT_ALLOWED_APPS.mapNotNull { entry ->
+            val info = runCatching { pm.getApplicationInfo(entry.packageName, 0) }.getOrNull()
+                ?: return@mapNotNull null
+            val label = runCatching { pm.getApplicationLabel(info).toString().trim() }
+                .getOrNull()
+                ?.takeIf { it.isNotEmpty() }
+                ?: entry.displayName
+            AllowedAppEntry(displayName = label, packageName = entry.packageName)
+        }
+    }
+
+    private val iconCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.drawable.Drawable>()
+
+    /**
+     * Loads and caches the launcher Drawable icon for [packageName] so Compose scrolling stays smooth.
+     */
+    fun loadAppIcon(context: Context, packageName: String): android.graphics.drawable.Drawable? {
+        iconCache[packageName]?.let { return it }
+        val loaded = runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull()
+        if (loaded != null) {
+            iconCache[packageName] = loaded
+        }
+        return loaded
+    }
 }

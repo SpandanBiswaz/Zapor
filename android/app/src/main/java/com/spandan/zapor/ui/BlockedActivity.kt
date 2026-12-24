@@ -10,19 +10,26 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,10 +45,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spandan.zapor.R
 import com.spandan.zapor.ZaporApplication
+import com.spandan.zapor.data.AllowedAppEntry
 import com.spandan.zapor.data.RoastMessages
 import com.spandan.zapor.ui.theme.ZaporColors
 import com.spandan.zapor.ui.theme.ZaporMonoStyle
@@ -60,7 +69,7 @@ class BlockedActivity : ComponentActivity() {
         // Disable hardware/gesture back button completely.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // Intentionally blocked until user returns to an allowed study app.
+                // Intentionally blocked until user chooses an allowed study app or Zapor.
             }
         })
 
@@ -81,6 +90,9 @@ class BlockedActivity : ComponentActivity() {
             ?: RoastMessages.at(0)
         val redirectUrl = sourceIntent?.getStringExtra(EXTRA_REDIRECT_URL)
 
+        val engine = (application as? ZaporApplication)?.timerEngine
+        val allowedApps = engine?.allowlist?.value?.allowedApps.orEmpty()
+
         setContent {
             ZaporTheme {
                 BackHandler(enabled = true) {
@@ -91,34 +103,38 @@ class BlockedActivity : ComponentActivity() {
                     deepReset = deepReset,
                     initialRoast = initialRoast,
                     redirectUrl = redirectUrl,
-                    onReturnToAllowedApp = { returnToStudyApp() }
+                    allowedApps = allowedApps,
+                    onSelectStudyApp = { app -> openAllowedApp(app.packageName) },
+                    onBackToZapor = { openZaporDashboard() }
                 )
             }
         }
     }
 
-    private fun returnToStudyApp() {
-        val app = application as? ZaporApplication
-        val engine = app?.timerEngine
+    private fun openAllowedApp(targetPackage: String) {
+        val engine = (application as? ZaporApplication)?.timerEngine
         engine?.dismissBlockedOverlay()
 
-        val firstAllowedPackage = engine?.allowlist?.value?.allowedApps
-            ?.firstOrNull()?.packageName
-
-        val launchIntent = firstAllowedPackage?.let { pkg ->
-            packageManager.getLaunchIntentForPackage(pkg)?.apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
+        val launchIntent = packageManager.getLaunchIntentForPackage(targetPackage)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
 
         if (launchIntent != null) {
             startActivity(launchIntent)
+            finish()
         } else {
-            val dashboardIntent = Intent(this, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            startActivity(dashboardIntent)
+            openZaporDashboard()
         }
+    }
+
+    private fun openZaporDashboard() {
+        val engine = (application as? ZaporApplication)?.timerEngine
+        engine?.dismissBlockedOverlay()
+
+        val dashboardIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        startActivity(dashboardIntent)
         finish()
     }
 
@@ -131,13 +147,16 @@ class BlockedActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlockedOverlayContent(
     blockedTarget: String,
     deepReset: Boolean,
     initialRoast: String,
     redirectUrl: String?,
-    onReturnToAllowedApp: () -> Unit
+    allowedApps: List<AllowedAppEntry>,
+    onSelectStudyApp: (AllowedAppEntry) -> Unit,
+    onBackToZapor: () -> Unit
 ) {
     val roasts = remember(initialRoast) {
         val list = RoastMessages.rotatingRoasts
@@ -169,7 +188,8 @@ private fun BlockedOverlayContent(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 34.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 30.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -189,7 +209,7 @@ private fun BlockedOverlayContent(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
                     text = RoastMessages.HEADLINE,
@@ -202,7 +222,7 @@ private fun BlockedOverlayContent(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = RoastMessages.SUB_MESSAGE,
@@ -214,7 +234,7 @@ private fun BlockedOverlayContent(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Surface(
                     color = ZaporColors.SurfaceElevated,
@@ -252,7 +272,7 @@ private fun BlockedOverlayContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = roasts[roastIndex],
@@ -262,23 +282,86 @@ private fun BlockedOverlayContent(
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
 
-                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-                Button(
-                    onClick = onReturnToAllowedApp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ZaporColors.Accent,
-                        contentColor = ZaporColors.TextPrimary
-                    )
-                ) {
+                if (allowedApps.isNotEmpty()) {
                     Text(
-                        text = "Return to Allowed Study App",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        text = "RETURN TO STUDY APP",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ZaporColors.AccentHover,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
                     )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        allowedApps.forEach { app ->
+                            Surface(
+                                color = ZaporColors.SurfaceElevated,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, ZaporColors.Accent.copy(alpha = 0.45f)),
+                                modifier = Modifier.clickable { onSelectStudyApp(app) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    AppIconImage(
+                                        packageName = app.packageName,
+                                        contentDescription = app.displayName,
+                                        size = 24.dp,
+                                        cornerRadius = 6.dp
+                                    )
+                                    Text(
+                                        text = app.displayName,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = ZaporColors.TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    OutlinedButton(
+                        onClick = onBackToZapor,
+                        border = BorderStroke(1.dp, ZaporColors.Border),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "Back to Zapor",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = ZaporColors.TextSecondary
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onBackToZapor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ZaporColors.Accent,
+                            contentColor = ZaporColors.TextPrimary
+                        )
+                    ) {
+                        Text(
+                            text = "Back to Zapor",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    }
                 }
             }
         }

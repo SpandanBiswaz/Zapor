@@ -30,6 +30,10 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -72,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spandan.zapor.R
 import com.spandan.zapor.ZaporConstants
+import com.spandan.zapor.data.AchievementBadge
 import com.spandan.zapor.data.AllowedAppEntry
 import com.spandan.zapor.data.AllowlistConfig
 import com.spandan.zapor.data.FocusSnapshot
@@ -179,6 +184,12 @@ fun DashboardScreen(
                 onLoadInstalledApps()
                 showAppPicker = true
             }
+        )
+
+        AchievementsCard(
+            achievements = snapshot.achievements,
+            currentStreakDays = snapshot.streakState.currentStreakDays,
+            longestStreakDays = snapshot.streakState.longestStreakDays
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -290,11 +301,61 @@ private fun HeaderRow(snapshot: FocusSnapshot) {
                     ),
                     color = ZaporColors.TextPrimary
                 )
-                Text(
-                    text = "BEST ${DualTimerEngine.formatDuration(snapshot.deepFocusRecordSeconds)}",
-                    style = ZaporMonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                    color = ZaporColors.TextSecondary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "BEST ${DualTimerEngine.formatDuration(snapshot.deepFocusRecordSeconds)}",
+                        style = ZaporMonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
+                        color = ZaporColors.TextSecondary
+                    )
+                    Surface(
+                        color = if (snapshot.streakState.currentStreakDays > 0) {
+                            ZaporColors.AccentTint
+                        } else {
+                            ZaporColors.SurfaceElevated
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (snapshot.streakState.currentStreakDays > 0) {
+                                ZaporColors.Accent.copy(alpha = 0.5f)
+                            } else {
+                                ZaporColors.Border
+                            }
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                contentDescription = "Daily streak",
+                                tint = if (snapshot.streakState.currentStreakDays > 0) {
+                                    ZaporColors.AccentHover
+                                } else {
+                                    ZaporColors.TextSecondary
+                                },
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "${snapshot.streakState.currentStreakDays}d",
+                                style = ZaporMonoStyle.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                color = if (snapshot.streakState.currentStreakDays > 0) {
+                                    ZaporColors.AccentHover
+                                } else {
+                                    ZaporColors.TextSecondary
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -920,6 +981,7 @@ private fun AllowlistCard(
                     RemovableChip(
                         label = app.displayName,
                         removable = !isLocked,
+                        iconPackageName = app.packageName,
                         onRemove = { onToggleAllowedApp(app) }
                     )
                 }
@@ -1019,6 +1081,7 @@ private fun RemovableChip(
     label: String,
     removable: Boolean,
     mono: Boolean = false,
+    iconPackageName: String? = null,
     onRemove: () -> Unit
 ) {
     Surface(
@@ -1028,14 +1091,22 @@ private fun RemovableChip(
     ) {
         Row(
             modifier = Modifier.padding(
-                start = 10.dp,
+                start = if (iconPackageName != null) 6.dp else 10.dp,
                 end = if (removable) 4.dp else 10.dp,
                 top = 6.dp,
                 bottom = 6.dp
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (iconPackageName != null) {
+                AppIconImage(
+                    packageName = iconPackageName,
+                    contentDescription = label,
+                    size = 18.dp,
+                    cornerRadius = 4.dp
+                )
+            }
             Text(
                 text = label,
                 style = if (mono) {
@@ -1130,6 +1201,13 @@ private fun AppPickerDialog(
                                     checkmarkColor = ZaporColors.TextPrimary
                                 )
                             )
+                            AppIconImage(
+                                packageName = app.packageName,
+                                contentDescription = app.displayName,
+                                size = 34.dp,
+                                cornerRadius = 8.dp
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = app.displayName,
@@ -1430,6 +1508,192 @@ private fun EmptyAllowlistWarningDialog(
             }
         }
     )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AchievementsCard(
+    achievements: List<AchievementBadge>,
+    currentStreakDays: Int,
+    longestStreakDays: Int
+) {
+    var expanded by remember { mutableStateOf(true) }
+    val unlockedCount = achievements.count { it.isUnlocked }
+
+    ZaporCard {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.EmojiEvents,
+                    contentDescription = null,
+                    tint = ZaporColors.AccentHover,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Achievements",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ZaporColors.TextPrimary
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "$unlockedCount/${achievements.size}",
+                    style = ZaporMonoStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                    color = ZaporColors.AccentHover
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    tint = ZaporColors.TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        if (expanded) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = ZaporColors.SurfaceElevated,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, ZaporColors.Border)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "CURRENT STREAK",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ZaporColors.TextSecondary
+                        )
+                        Text(
+                            text = "$currentStreakDays day${if (currentStreakDays == 1) "" else "s"}",
+                            style = ZaporMonoStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            color = if (currentStreakDays > 0) ZaporColors.AccentHover else ZaporColors.TextPrimary
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier.weight(1f),
+                    color = ZaporColors.SurfaceElevated,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, ZaporColors.Border)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "LONGEST STREAK",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ZaporColors.TextSecondary
+                        )
+                        Text(
+                            text = "$longestStreakDays day${if (longestStreakDays == 1) "" else "s"}",
+                            style = ZaporMonoStyle.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            color = ZaporColors.TextPrimary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                achievements.chunked(2).forEach { rowBadges ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowBadges.forEach { badge ->
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                color = if (badge.isUnlocked) {
+                                    ZaporColors.AccentTint
+                                } else {
+                                    ZaporColors.SurfaceElevated
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (badge.isUnlocked) {
+                                        ZaporColors.Accent.copy(alpha = 0.6f)
+                                    } else {
+                                        ZaporColors.Border
+                                    }
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (badge.isUnlocked) {
+                                                Icons.Rounded.CheckCircle
+                                            } else {
+                                                Icons.Rounded.Lock
+                                            },
+                                            contentDescription = null,
+                                            tint = if (badge.isUnlocked) {
+                                                ZaporColors.AccentHover
+                                            } else {
+                                                ZaporColors.TextSecondary
+                                            },
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = badge.title,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = if (badge.isUnlocked) {
+                                                ZaporColors.TextPrimary
+                                            } else {
+                                                ZaporColors.TextSecondary
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = badge.description,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                        color = ZaporColors.TextSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                        if (rowBadges.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
