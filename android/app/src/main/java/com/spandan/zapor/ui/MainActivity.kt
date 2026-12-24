@@ -23,7 +23,7 @@ import com.spandan.zapor.ui.theme.ZaporColors
 import com.spandan.zapor.ui.theme.ZaporTheme
 
 /**
- * Main Jetpack Compose entry point for ZAPOR Android v0.1.
+ * Main Jetpack Compose entry point for ZAPOR Android v0.2.
  */
 class MainActivity : ComponentActivity() {
 
@@ -88,6 +88,9 @@ class MainActivity : ComponentActivity() {
                         },
                         onGrantAccessibility = {
                             PermissionsHelper.openAccessibilitySettings(this@MainActivity)
+                        },
+                        onOpenAppInfo = {
+                            PermissionsHelper.openAppInfoSettings(this@MainActivity)
                         },
                         onGrantOverlay = {
                             PermissionsHelper.openOverlaySettings(this@MainActivity)

@@ -4,11 +4,13 @@ import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.VpnService
 import android.provider.Settings
 import android.text.TextUtils
+import android.view.inputmethod.InputMethodManager
 import com.spandan.zapor.ZaporConstants
 import com.spandan.zapor.blocker.AppBlockerAccessibilityService
 import com.spandan.zapor.blocker.ZaporDeviceAdminReceiver
@@ -21,10 +23,19 @@ data class PermissionStatus(
     val vpnPrepared: Boolean = false
 ) {
     val corePermissionsReady: Boolean
-        get() = accessibilityEnabled && overlayEnabled && deviceAdminEnabled
+        get() = accessibilityEnabled && overlayEnabled
 }
 
 object PermissionsHelper {
+
+    private val CORE_OS_PACKAGES: Set<String> = setOf(
+        "android",
+        "com.android.systemui",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller"
+    )
 
     fun checkStatus(context: Context): PermissionStatus {
         return PermissionStatus(
@@ -57,6 +68,85 @@ object PermissionsHelper {
         return dpm.isAdminActive(ZaporDeviceAdminReceiver.componentName(context))
     }
 
+    /**
+     * Dynamically decides whether [pkg] is a core OS component, invisible system service,
+     * launcher, or keyboard that should be auto-allowed during lockdown to prevent self-lockout.
+     *
+     * Rules:
+     *  1. Always allow Zapor itself.
+     *  2. Explicitly KEEP BLOCKED: `com.android.settings` (anti-bypass) and user-facing
+     *     system/installed apps with a launcher icon (Chrome, YouTube, Play Store, etc.).
+     *  3. Auto-allow packages with no launcher icon, all HOME launchers, all enabled IMEs,
+     *     and core OS permission/installer packages.
+     */
+    fun isSystemOrHiddenPackage(context: Context, pkg: String): Boolean {
+        if (pkg.isBlank()) return true
+
+        // 1. Always allow Zapor itself.
+        if (pkg == context.packageName) return true
+
+        // 2. Explicitly keep Settings blocked so users cannot force-stop or disable Accessibility.
+        if (pkg in ZaporConstants.ALWAYS_BLOCKED_PACKAGES) return false
+
+        // 3. Core OS packages (SystemUI, permission controllers, package installers, android).
+        if (pkg in CORE_OS_PACKAGES) return true
+
+        // 4. All default and OEM Home launchers.
+        if (pkg in getHomeLauncherPackages(context)) return true
+
+        // 5. All enabled Input Methods (keyboards).
+        if (pkg in getEnabledImePackages(context)) return true
+
+        val pm = context.packageManager
+
+        // 6. Any package without a launcher icon (background services, gesture overlays,
+        //    accessibility tools, notification listeners, system daemons) is auto-allowed.
+        val hasLauncherIcon = runCatching { pm.getLaunchIntentForPackage(pkg) != null }
+            .getOrDefault(false)
+        if (!hasLauncherIcon) return true
+
+        // Double-check system apps without launcher icons (defensive guard).
+        val appInfo = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+        if (appInfo != null) {
+            val isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            if (isSystemApp && !hasLauncherIcon) return true
+        }
+
+        // User-facing app with a launcher icon (including Chrome, YouTube, Play Store, etc.).
+        return false
+    }
+
+    fun getHomeLauncherPackages(context: Context): Set<String> {
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+        }
+        return runCatching {
+            context.packageManager
+                .queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    fun getEnabledImePackages(context: Context): Set<String> {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            ?: return emptySet()
+        return runCatching {
+            imm.enabledInputMethodList.mapNotNull { it.packageName }.toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    fun openAppInfoSettings(context: Context) {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}")
+        ).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        context.startActivity(intent)
+    }
+
     fun openAccessibilitySettings(context: Context) {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
@@ -82,13 +172,17 @@ object PermissionsHelper {
             )
             putExtra(
                 DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                "Protects ZAPOR from being uninstalled while a focus lockdown session is active."
+                "Prevents uninstalling ZAPOR mid-lockdown. To uninstall later, disable Device Admin first."
             )
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)
     }
 
+    /**
+     * Lists only user-launchable apps (`ACTION_MAIN` + `CATEGORY_LAUNCHER`),
+     * excluding Zapor itself and `com.android.settings`.
+     */
     fun loadLaunchableApps(context: Context): List<AllowedAppEntry> {
         val pm = context.packageManager
         val mainIntent = Intent(Intent.ACTION_MAIN).apply {

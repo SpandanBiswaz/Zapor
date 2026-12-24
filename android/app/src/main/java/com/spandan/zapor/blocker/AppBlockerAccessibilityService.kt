@@ -3,20 +3,21 @@ package com.spandan.zapor.blocker
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
-import android.view.inputmethod.InputMethodManager
 import com.spandan.zapor.ZaporApplication
 import com.spandan.zapor.ZaporConstants
 import com.spandan.zapor.data.BlockReason
 import com.spandan.zapor.ui.BlockedActivity
+import com.spandan.zapor.ui.PermissionsHelper
 
 /**
  * AccessibilityService listening to TYPE_WINDOW_STATE_CHANGED for foreground package switches.
  *
  * While a lockdown session is active:
- *  - Unconditionally blocks `com.android.settings` (App Info / Uninstall anti-bypass).
- *  - Allows Zapor itself, System UI, active IME keyboards, and the default Home launcher.
- *  - Immediately launches BlockedActivity and calls DualTimerEngine.onBlocked() for any
- *    non-allowlisted package.
+ *  - Dynamically auto-allows Zapor itself, core OS components, all launchers, enabled IMEs,
+ *    and non-launchable background services via [PermissionsHelper.isSystemOrHiddenPackage].
+ *  - Explicitly keeps `com.android.settings` blocked (App Info / Force Stop / Uninstall guard).
+ *  - Blocks user-facing non-allowlisted apps (including Chrome, YouTube, Play Store, etc. unless
+ *    allowlisted) with an ~800ms debounce to avoid spam-launching [BlockedActivity].
  */
 class AppBlockerAccessibilityService : AccessibilityService() {
 
@@ -30,6 +31,10 @@ class AppBlockerAccessibilityService : AccessibilityService() {
 
         val foregroundPkg = event.packageName?.toString()?.trim().orEmpty()
         if (foregroundPkg.isEmpty()) return
+
+        // Share current foreground package so ZaporVpnService knows whether a user-facing app
+        // is actually open before raising the fullscreen BLOCKED! overlay on DNS lookups.
+        currentForegroundPackage = foregroundPkg
 
         val app = application as? ZaporApplication ?: return
         val engine = app.timerEngine
@@ -45,14 +50,15 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         val isSettingsBypassAttempt = foregroundPkg in ZaporConstants.ALWAYS_BLOCKED_PACKAGES
 
         if (!isSettingsBypassAttempt) {
-            if (isSystemExemptPackage(foregroundPkg)) return
+            // Auto-allow invisible services, overlays, launchers, keyboards, and core OS packages.
+            if (PermissionsHelper.isSystemOrHiddenPackage(this, foregroundPkg)) return
             if (engine.isPackageAllowed(foregroundPkg)) return
         }
 
-        // Debounce rapid duplicate window events for the same package.
+        // Anti-loop debounce (~800ms) so rapid window transitions cannot spam BlockedActivity.
         val now = System.currentTimeMillis()
-        if (foregroundPkg == lastBlockedPackage && now - lastBlockedAtMs < BLOCK_DEBOUNCE_MS) {
-            return
+        if (now - lastBlockedAtMs < BLOCK_DEBOUNCE_MS) {
+            if (foregroundPkg == lastBlockedPackage) return
         }
         lastBlockedPackage = foregroundPkg
         lastBlockedAtMs = now
@@ -84,26 +90,9 @@ class AppBlockerAccessibilityService : AccessibilityService() {
         // No-op: service stays registered until user disables it outside lockdown.
     }
 
-    private fun isSystemExemptPackage(pkg: String): Boolean {
-        if (pkg == SYSTEM_UI_PACKAGE) return true
-        if (pkg == getDefaultLauncherPackage()) return true
-        if (pkg in getEnabledImePackages()) return true
-        return false
-    }
-
-    private fun getDefaultLauncherPackage(): String? {
-        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_HOME)
-        }
-        val resolveInfo = packageManager.resolveActivity(homeIntent, 0)
-        return resolveInfo?.activityInfo?.packageName
-    }
-
-    private fun getEnabledImePackages(): Set<String> {
-        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager ?: return emptySet()
-        return runCatching {
-            imm.enabledInputMethodList.mapNotNull { it.packageName }.toSet()
-        }.getOrDefault(emptySet())
+    override fun onDestroy() {
+        currentForegroundPackage = null
+        super.onDestroy()
     }
 
     private fun resolveAppLabel(pkg: String): String {
@@ -114,7 +103,10 @@ class AppBlockerAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val SYSTEM_UI_PACKAGE = "com.android.systemui"
-        private const val BLOCK_DEBOUNCE_MS = 1200L
+        private const val BLOCK_DEBOUNCE_MS = 800L
+
+        @Volatile
+        var currentForegroundPackage: String? = null
+            internal set
     }
 }

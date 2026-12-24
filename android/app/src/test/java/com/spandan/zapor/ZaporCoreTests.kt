@@ -1,6 +1,7 @@
 package com.spandan.zapor
 
 import com.spandan.zapor.blocker.DnsPacketCodec
+import com.spandan.zapor.blocker.ZaporVpnService
 import com.spandan.zapor.data.BlockReason
 import com.spandan.zapor.data.DomainAllowlistMatcher
 import com.spandan.zapor.data.RoastMessages
@@ -80,5 +81,21 @@ class ZaporCoreTests {
         assertEquals("example.com", DnsPacketCodec.extractQueryDomain(query))
         val reply = DnsPacketCodec.buildNxDomainResponse(query)
         assertEquals(0x83.toByte(), reply[3])
+    }
+
+    @Test
+    fun systemDnsAutoAllowsBackgroundOsQueries() {
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("dns.google"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("connectivitycheck.gstatic.com"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("fonts.gstatic.com"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("play.googleapis.com"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("clients3.google.com"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("time.android.com"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("pool.ntp.org"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("1.0.0.127.in-addr.arpa"))
+        assertTrue(ZaporVpnService.isSystemOrOsDnsDomain("1.0.0.0.ip6.arpa"))
+        assertFalse(ZaporVpnService.isSystemOrOsDnsDomain("instagram.com"))
+        assertFalse(ZaporVpnService.isSystemOrOsDnsDomain("youtube.com"))
+        assertFalse(ZaporVpnService.isSystemOrOsDnsDomain("reddit.com"))
     }
 }
