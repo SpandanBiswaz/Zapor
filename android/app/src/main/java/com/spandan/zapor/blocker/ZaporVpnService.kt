@@ -17,6 +17,7 @@ import com.spandan.zapor.data.BlockReason
 import com.spandan.zapor.data.DomainAllowlistMatcher
 import com.spandan.zapor.ui.BlockedActivity
 import com.spandan.zapor.ui.MainActivity
+import com.spandan.zapor.ui.PermissionsHelper
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.DatagramPacket
@@ -33,9 +34,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * default-deny domain allowlist (`ncert.nic.in`, `github.com`, `khanacademy.org`,
  * `zapor.pages.dev`, plus user-added domains).
  *
- * Non-allowed domains receive an immediate NXDOMAIN sinkhole response, Deep Focus
- * resets to 00:00, and BlockedActivity is raised with the canonical redirect URL
- * `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1`.
+ * System/OS DNS queries (captive portal, NTP, Google Play Services, reverse DNS) are
+ * forwarded normally so background traffic never trips the BLOCKED! overlay or resets
+ * Deep Focus. Non-allowed domains receive an NXDOMAIN sinkhole response, and
+ * BlockedActivity + Deep Focus reset fire only when a user-facing app/browser is in
+ * the foreground (with a ~2s cooldown).
  */
 class ZaporVpnService : VpnService() {
 
@@ -43,6 +46,8 @@ class ZaporVpnService : VpnService() {
     private val isRunning = AtomicBoolean(false)
     private var workerExecutor: ExecutorService? = null
     private val domainCooldowns = ConcurrentHashMap<String, Long>()
+    @Volatile
+    private var lastGlobalDomainBlockMs: Long = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -183,7 +188,8 @@ class ZaporVpnService : VpnService() {
         val engine = app?.timerEngine
         val shouldFilter = engine?.isLocked == true
 
-        val allowed = if (!shouldFilter) {
+        val isSystemDns = isSystemOrOsDnsDomain(queriedDomain)
+        val allowed = if (!shouldFilter || isSystemDns) {
             true
         } else {
             evaluateDomain(queriedDomain, engine!!.allowlist.value.allowedDomains)
@@ -207,6 +213,7 @@ class ZaporVpnService : VpnService() {
                 }
             }
         } else {
+            // Always sinkhole non-allowed domains with NXDOMAIN.
             val nxDomainPayload = DnsPacketCodec.buildNxDomainResponse(dnsPayload)
             val ipUdpReply = DnsPacketCodec.buildIpv4UdpReply(
                 srcIp = dstIp,
@@ -221,8 +228,22 @@ class ZaporVpnService : VpnService() {
                 }
             }
 
-            onDomainBlocked(queriedDomain)
+            // Only trigger BlockedActivity + Deep Focus reset if a user-facing browser/app
+            // is actually in the foreground (never during idle or background OS lookups).
+            if (isUserFacingAppInForeground()) {
+                onDomainBlocked(queriedDomain)
+            }
         }
+    }
+
+    private fun isUserFacingAppInForeground(): Boolean {
+        val foregroundPkg = AppBlockerAccessibilityService.currentForegroundPackage
+            ?.trim()
+            .orEmpty()
+        if (foregroundPkg.isEmpty()) return false
+        if (foregroundPkg == packageName) return false
+        if (PermissionsHelper.isSystemOrHiddenPackage(this, foregroundPkg)) return false
+        return true
     }
 
     private fun onDomainBlocked(domain: String) {
@@ -232,7 +253,9 @@ class ZaporVpnService : VpnService() {
         val now = System.currentTimeMillis()
         val lastSeen = domainCooldowns[normalized] ?: 0L
         if (now - lastSeen < DOMAIN_BLOCK_COOLDOWN_MS) return
+        if (now - lastGlobalDomainBlockMs < DOMAIN_BLOCK_COOLDOWN_MS) return
         domainCooldowns[normalized] = now
+        lastGlobalDomainBlockMs = now
 
         val app = application as? ZaporApplication ?: return
         val blockEvent = app.timerEngine.onBlocked(
@@ -289,14 +312,49 @@ class ZaporVpnService : VpnService() {
         private const val DNS_PORT = 53
         private const val MAX_PACKET_SIZE = 32767
         private const val UPSTREAM_TIMEOUT_MS = 2500
-        private const val DOMAIN_BLOCK_COOLDOWN_MS = 3500L
+        private const val DOMAIN_BLOCK_COOLDOWN_MS = 2000L
 
         private val UPSTREAM_DNS_SERVERS = listOf("1.1.1.1", "8.8.8.8")
+
+        private val SYSTEM_DNS_EXACT_HOSTS = setOf(
+            "dns.google",
+            "connectivitycheck.gstatic.com",
+            "connectivitycheck.android.com",
+            "clients3.google.com",
+            "clients1.google.com",
+            "clients2.google.com",
+            "clients4.google.com",
+            "time.android.com",
+            "gstatic.com",
+            "googleapis.com",
+            "ntp.org"
+        )
+
+        private val SYSTEM_DNS_SUFFIXES = listOf(
+            ".gstatic.com",
+            ".googleapis.com",
+            ".ntp.org",
+            ".in-addr.arpa",
+            ".ip6.arpa"
+        )
+
+        /**
+         * Returns true for OS/system background DNS queries (captive portal checks, NTP,
+         * reverse DNS, Google Play Services) that must never trip the BLOCKED! overlay
+         * or reset Deep Focus.
+         */
+        fun isSystemOrOsDnsDomain(domain: String): Boolean {
+            val normalized = DomainAllowlistMatcher.normalizeHost(domain)
+            if (normalized.isEmpty()) return false
+            if (normalized in SYSTEM_DNS_EXACT_HOSTS) return true
+            return SYSTEM_DNS_SUFFIXES.any { suffix -> normalized.endsWith(suffix) }
+        }
 
         fun evaluateDomain(
             domain: String,
             allowedDomains: List<String> = ZaporConstants.DEFAULT_ALLOWED_DOMAINS
         ): Boolean {
+            if (isSystemOrOsDnsDomain(domain)) return true
             return DomainAllowlistMatcher.isDomainAllowed(domain, allowedDomains)
         }
 

@@ -98,6 +98,7 @@ fun DashboardScreen(
     onStartLockdown: () -> Unit,
     onConfirmStrictStop: () -> Unit,
     onGrantAccessibility: () -> Unit,
+    onOpenAppInfo: () -> Unit,
     onGrantOverlay: () -> Unit,
     onGrantDeviceAdmin: () -> Unit,
     onRequestVpnPermission: () -> Unit,
@@ -109,6 +110,10 @@ fun DashboardScreen(
     var domainError by remember { mutableStateOf<String?>(null) }
     var showAppPicker by remember { mutableStateOf(false) }
     var showStrictStopDialog by remember { mutableStateOf(false) }
+    var showAccessibilityHelper by remember { mutableStateOf(false) }
+    var showVpnHelper by remember { mutableStateOf(false) }
+    var showDeviceAdminHelper by remember { mutableStateOf(false) }
+    var showEmptyAllowlistWarning by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -131,17 +136,23 @@ fun DashboardScreen(
         LockdownActionSection(
             snapshot = snapshot,
             permissionStatus = permissionStatus,
-            onStartLockdown = onStartLockdown,
+            onStartLockdown = {
+                if (allowlist.allowedApps.isEmpty()) {
+                    showEmptyAllowlistWarning = true
+                } else {
+                    onStartLockdown()
+                }
+            },
             onOpenStrictStopDialog = { showStrictStopDialog = true }
         )
 
         PermissionsCard(
             status = permissionStatus,
             isLocked = isLocked,
-            onGrantAccessibility = onGrantAccessibility,
+            onGrantAccessibility = { showAccessibilityHelper = true },
             onGrantOverlay = onGrantOverlay,
-            onGrantDeviceAdmin = onGrantDeviceAdmin,
-            onRequestVpnPermission = onRequestVpnPermission
+            onGrantDeviceAdmin = { showDeviceAdminHelper = true },
+            onRequestVpnPermission = { showVpnHelper = true }
         )
 
         AllowlistCard(
@@ -179,6 +190,55 @@ fun DashboardScreen(
             selectedPackages = allowlist.allowedApps.map { it.packageName }.toSet(),
             onToggle = onToggleAllowedApp,
             onDismiss = { showAppPicker = false }
+        )
+    }
+
+    if (showAccessibilityHelper) {
+        AccessibilityHelperDialog(
+            onOpenAppInfo = {
+                showAccessibilityHelper = false
+                onOpenAppInfo()
+            },
+            onOpenAccessibility = {
+                showAccessibilityHelper = false
+                onGrantAccessibility()
+            },
+            onDismiss = { showAccessibilityHelper = false }
+        )
+    }
+
+    if (showVpnHelper) {
+        VpnHelperDialog(
+            onContinue = {
+                showVpnHelper = false
+                onRequestVpnPermission()
+            },
+            onDismiss = { showVpnHelper = false }
+        )
+    }
+
+    if (showDeviceAdminHelper) {
+        DeviceAdminHelperDialog(
+            onContinue = {
+                showDeviceAdminHelper = false
+                onGrantDeviceAdmin()
+            },
+            onDismiss = { showDeviceAdminHelper = false }
+        )
+    }
+
+    if (showEmptyAllowlistWarning) {
+        EmptyAllowlistWarningDialog(
+            onPickAppsFirst = {
+                showEmptyAllowlistWarning = false
+                onLoadInstalledApps()
+                showAppPicker = true
+            },
+            onLockAnyway = {
+                showEmptyAllowlistWarning = false
+                onStartLockdown()
+            },
+            onDismiss = { showEmptyAllowlistWarning = false }
         )
     }
 
@@ -592,7 +652,7 @@ private fun LockdownActionSection(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "Grant Accessibility, Overlay & Device Admin below for full enforcement.",
+                    text = "Grant Accessibility & Overlay below for full enforcement. Device Admin is optional.",
                     style = MaterialTheme.typography.bodySmall,
                     color = ZaporColors.TextSecondary
                 )
@@ -697,7 +757,7 @@ private fun PermissionsCard(
         HorizontalDivider(color = ZaporColors.Border, modifier = Modifier.padding(vertical = 8.dp))
         PermissionRow(
             title = "Device Admin Guard",
-            subtitle = "Prevents uninstalling ZAPOR mid-lockdown",
+            subtitle = "Optional (Recommended for strict sessions)",
             granted = status.deviceAdminEnabled,
             actionEnabled = !isLocked,
             onGrant = onGrantDeviceAdmin
@@ -1167,6 +1227,206 @@ private fun StrictStopConfirmDialog(
                 )
             ) {
                 Text("Unlock")
+            }
+        }
+    )
+}
+
+@Composable
+private fun AccessibilityHelperDialog(
+    onOpenAppInfo: () -> Unit,
+    onOpenAccessibility: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ZaporColors.Surface,
+        titleContentColor = ZaporColors.TextPrimary,
+        shape = RoundedCornerShape(14.dp),
+        title = {
+            Text("Enable Accessibility Shield", style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Android warns about Accessibility for all app blockers so apps can't spy on you. Zapor only checks which app is open to enforce your allowlist.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ZaporColors.TextSecondary
+                )
+                Surface(
+                    color = ZaporColors.SurfaceElevated,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, ZaporColors.Border)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "ANDROID 13+ RESTRICTED SETTINGS",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = ZaporColors.AccentHover
+                        )
+                        Text(
+                            text = "If the toggle is grayed out: open App Info -> 3 dots (⋮) -> Allow restricted settings, then come back and turn Zapor on.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ZaporColors.TextPrimary
+                        )
+                    }
+                }
+            }
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onOpenAppInfo,
+                border = BorderStroke(1.dp, ZaporColors.Border),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Open App Info", color = ZaporColors.TextPrimary)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onOpenAccessibility,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZaporColors.Accent,
+                    contentColor = ZaporColors.TextPrimary
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Open Accessibility")
+            }
+        }
+    )
+}
+
+@Composable
+private fun VpnHelperDialog(
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ZaporColors.Surface,
+        titleContentColor = ZaporColors.TextPrimary,
+        shape = RoundedCornerShape(14.dp),
+        title = {
+            Text("Enable Local DNS Shield", style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Text(
+                text = "Android will ask to set up a VPN connection. This filter runs 100% on your device—no external server, no tracking, and zero browsing data leaves your phone.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ZaporColors.TextSecondary
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = ZaporColors.TextSecondary)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onContinue,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZaporColors.Accent,
+                    contentColor = ZaporColors.TextPrimary
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Continue to VPN Prompt")
+            }
+        }
+    )
+}
+
+@Composable
+private fun DeviceAdminHelperDialog(
+    onContinue: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ZaporColors.Surface,
+        titleContentColor = ZaporColors.TextPrimary,
+        shape = RoundedCornerShape(14.dp),
+        title = {
+            Text("Device Admin Guard", style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Optional (Recommended for strict sessions)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ZaporColors.AccentHover
+                )
+                Text(
+                    text = "Prevents uninstalling Zapor mid-lockdown. To uninstall later, disable Device Admin first.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = ZaporColors.TextSecondary
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Skip", color = ZaporColors.TextSecondary)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onContinue,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZaporColors.Accent,
+                    contentColor = ZaporColors.TextPrimary
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Enable Guard")
+            }
+        }
+    )
+}
+
+@Composable
+private fun EmptyAllowlistWarningDialog(
+    onPickAppsFirst: () -> Unit,
+    onLockAnyway: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ZaporColors.Surface,
+        titleContentColor = ZaporColors.TextPrimary,
+        shape = RoundedCornerShape(14.dp),
+        title = {
+            Text("Start With 0 Allowed Apps?", style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Text(
+                text = "No study apps are allowed yet. Everything except Zapor, your Home screen, and system tools will be blocked.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ZaporColors.TextSecondary
+            )
+        },
+        dismissButton = {
+            OutlinedButton(
+                onClick = onLockAnyway,
+                border = BorderStroke(1.dp, ZaporColors.Border),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Lock Anyway", color = ZaporColors.TextPrimary)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onPickAppsFirst,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ZaporColors.Accent,
+                    contentColor = ZaporColors.TextPrimary
+                ),
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text("Pick Apps First")
             }
         }
     )
