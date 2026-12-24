@@ -2,10 +2,14 @@ package com.spandan.zapor
 
 import com.spandan.zapor.blocker.DnsPacketCodec
 import com.spandan.zapor.blocker.ZaporVpnService
+import com.spandan.zapor.data.AchievementCatalog
+import com.spandan.zapor.data.AllowlistConfig
 import com.spandan.zapor.data.BlockReason
 import com.spandan.zapor.data.DomainAllowlistMatcher
 import com.spandan.zapor.data.RoastMessages
 import com.spandan.zapor.data.SessionMode
+import com.spandan.zapor.data.StreakAndAchievementEvaluator
+import com.spandan.zapor.data.StreakState
 import com.spandan.zapor.engine.DualTimerEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -97,5 +101,63 @@ class ZaporCoreTests {
         assertFalse(ZaporVpnService.isSystemOrOsDnsDomain("instagram.com"))
         assertFalse(ZaporVpnService.isSystemOrOsDnsDomain("youtube.com"))
         assertFalse(ZaporVpnService.isSystemOrOsDnsDomain("reddit.com"))
+    }
+
+    @Test
+    fun defaultAllowedAppsIncludeCanonicalFive() {
+        val pkgs = AllowlistConfig.DEFAULT_ALLOWED_APPS.map { it.packageName }.toSet()
+        assertTrue("com.android.chrome" in pkgs)
+        assertTrue("com.google.android.googlequicksearchbox" in pkgs)
+        assertTrue("com.google.android.youtube" in pkgs)
+        assertTrue("com.google.android.apps.bard" in pkgs)
+        assertTrue("com.openai.chatgpt" in pkgs)
+        assertEquals(5, pkgs.size)
+    }
+
+    @Test
+    fun dailyStreakAdvancesOncePerCalendarDayAndResetsOnGap() {
+        var streak = StreakState()
+        streak = StreakAndAchievementEvaluator.advanceStreak(streak, "2026-12-20")
+        assertEquals(1, streak.currentStreakDays)
+        assertEquals(1, streak.longestStreakDays)
+
+        // Same day does not double-increment
+        streak = StreakAndAchievementEvaluator.advanceStreak(streak, "2026-12-20")
+        assertEquals(1, streak.currentStreakDays)
+
+        // Next day increments
+        streak = StreakAndAchievementEvaluator.advanceStreak(streak, "2026-12-21")
+        streak = StreakAndAchievementEvaluator.advanceStreak(streak, "2026-12-22")
+        assertEquals(3, streak.currentStreakDays)
+        assertEquals(3, streak.longestStreakDays)
+
+        // Gap resets current streak while preserving longest
+        streak = StreakAndAchievementEvaluator.advanceStreak(streak, "2026-12-25")
+        assertEquals(1, streak.currentStreakDays)
+        assertEquals(3, streak.longestStreakDays)
+    }
+
+    @Test
+    fun sessionQualificationAndAchievementUnlocksWork() {
+        assertTrue(StreakAndAchievementEvaluator.doesSessionQualify(SessionMode.CUSTOM_TIMER, 1800L, true))
+        assertFalse(StreakAndAchievementEvaluator.doesSessionQualify(SessionMode.CUSTOM_TIMER, 600L, false))
+        assertFalse(StreakAndAchievementEvaluator.doesSessionQualify(SessionMode.STRICT_STOPWATCH, 299L, false))
+        assertTrue(StreakAndAchievementEvaluator.doesSessionQualify(SessionMode.STRICT_STOPWATCH, 300L, false))
+
+        assertEquals(6, AchievementCatalog.all.size)
+        val unlocked = StreakAndAchievementEvaluator.evaluateUnlocks(
+            existingUnlocked = emptyMap(),
+            nowMs = 123456L,
+            streakState = StreakState(currentStreakDays = 3, longestStreakDays = 3, lastCompletedSessionDate = "2026-12-22"),
+            bestDeepFocusSeconds = 3600L,
+            sessionCompletedQualifying = true,
+            sessionSlipUpCount = 0
+        )
+        assertTrue(AchievementCatalog.FIRST_BOLT in unlocked)
+        assertTrue(AchievementCatalog.CLEAN_RUN in unlocked)
+        assertTrue(AchievementCatalog.DEEP_15 in unlocked)
+        assertTrue(AchievementCatalog.DEEP_60 in unlocked)
+        assertTrue(AchievementCatalog.STREAK_3 in unlocked)
+        assertFalse(AchievementCatalog.STREAK_7 in unlocked)
     }
 }

@@ -1,6 +1,7 @@
 package com.spandan.zapor.engine
 
 import com.spandan.zapor.ZaporConstants
+import com.spandan.zapor.data.AchievementCatalog
 import com.spandan.zapor.data.ActiveLockState
 import com.spandan.zapor.data.AllowedAppEntry
 import com.spandan.zapor.data.AllowlistConfig
@@ -12,6 +13,8 @@ import com.spandan.zapor.data.RoastMessages
 import com.spandan.zapor.data.SessionHistoryEntry
 import com.spandan.zapor.data.SessionMode
 import com.spandan.zapor.data.SessionState
+import com.spandan.zapor.data.StreakAndAchievementEvaluator
+import com.spandan.zapor.data.StreakState
 import com.spandan.zapor.data.ZaporPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +55,8 @@ class DualTimerEngine(
     private var deepFocusRecordSeconds: Long = 0L
     private var lastBlockEvent: BlockEvent? = null
     private var sessionHistory: List<SessionHistoryEntry> = emptyList()
+    private var streakState: StreakState = StreakState()
+    private var unlockedAchievements: Map<String, Long> = emptyMap()
 
     private val _allowlist = MutableStateFlow(AllowlistConfig.createDefault())
     val allowlist: StateFlow<AllowlistConfig> = _allowlist.asStateFlow()
@@ -252,6 +257,8 @@ class DualTimerEngine(
             _allowlist.value = prefs.loadAllowlist()
             deepFocusRecordSeconds = prefs.loadDeepFocusRecordSeconds()
             sessionHistory = prefs.loadSessionHistory()
+            streakState = prefs.loadStreakState()
+            unlockedAchievements = prefs.loadUnlockedAchievements()
 
             val saved = prefs.loadActiveLockState()
             mode = saved.mode
@@ -318,6 +325,32 @@ class DualTimerEngine(
         preferences?.appendSessionHistory(historyEntry)
         sessionHistory = (listOf(historyEntry) + sessionHistory).take(50)
 
+        val customReachedZero = mode == SessionMode.CUSTOM_TIMER &&
+            computeCurrentFocusSecondsLocked(now) <= 0L
+        val qualifies = StreakAndAchievementEvaluator.doesSessionQualify(
+            mode = mode,
+            totalFocusSeconds = totalFocused,
+            customTimerReachedZero = customReachedZero
+        )
+        if (qualifies) {
+            val todayIso = StreakAndAchievementEvaluator.toIsoDate(now)
+            streakState = StreakAndAchievementEvaluator.advanceStreak(streakState, todayIso)
+            preferences?.saveStreakState(streakState)
+        }
+
+        val updatedUnlocked = StreakAndAchievementEvaluator.evaluateUnlocks(
+            existingUnlocked = unlockedAchievements,
+            nowMs = now,
+            streakState = streakState,
+            bestDeepFocusSeconds = maxOf(deepFocusRecordSeconds, bestDeepFocusThisSessionSeconds),
+            sessionCompletedQualifying = qualifies,
+            sessionSlipUpCount = slipUpCount
+        )
+        if (updatedUnlocked.size != unlockedAchievements.size) {
+            unlockedAchievements = updatedUnlocked
+            preferences?.saveUnlockedAchievements(unlockedAchievements)
+        }
+
         sessionState = finalState
         sessionStartMs = null
         deepFocusStartMs = null
@@ -337,6 +370,18 @@ class DualTimerEngine(
         if (currentDeep > deepFocusRecordSeconds) {
             deepFocusRecordSeconds = currentDeep
             preferences?.saveDeepFocusRecordSeconds(deepFocusRecordSeconds)
+        }
+        val updatedUnlocked = StreakAndAchievementEvaluator.evaluateUnlocks(
+            existingUnlocked = unlockedAchievements,
+            nowMs = now,
+            streakState = streakState,
+            bestDeepFocusSeconds = maxOf(deepFocusRecordSeconds, currentDeep),
+            sessionCompletedQualifying = false,
+            sessionSlipUpCount = slipUpCount
+        )
+        if (updatedUnlocked.size != unlockedAchievements.size) {
+            unlockedAchievements = updatedUnlocked
+            preferences?.saveUnlockedAchievements(unlockedAchievements)
         }
     }
 
@@ -393,7 +438,9 @@ class DualTimerEngine(
             isConfigReadOnly = isLocked,
             canEndSession = canEnd,
             lastBlockEvent = lastBlockEvent,
-            sessionHistory = sessionHistory
+            sessionHistory = sessionHistory,
+            streakState = streakState,
+            achievements = AchievementCatalog.toBadges(unlockedAchievements)
         )
     }
 

@@ -23,7 +23,7 @@ import com.spandan.zapor.ui.theme.ZaporColors
 import com.spandan.zapor.ui.theme.ZaporTheme
 
 /**
- * Main Jetpack Compose entry point for ZAPOR Android v0.2.
+ * Main Jetpack Compose entry point for ZAPOR Android v0.3.
  */
 class MainActivity : ComponentActivity() {
 

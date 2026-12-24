@@ -12,11 +12,15 @@ import org.json.JSONObject
  */
 class ZaporPreferences(context: Context) {
 
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     fun loadAllowlist(): AllowlistConfig {
-        val raw = prefs.getString(KEY_ALLOWLIST, null) ?: return AllowlistConfig.createDefault()
+        val raw = prefs.getString(KEY_ALLOWLIST, null)
+        if (raw == null) {
+            return seedDefaultAllowlistIfNeeded()
+        }
         return runCatching {
             val obj = JSONObject(raw)
             val appsJson = obj.optJSONArray("allowedApps") ?: JSONArray()
@@ -165,12 +169,73 @@ class ZaporPreferences(context: Context) {
         prefs.edit().putString(KEY_SESSION_HISTORY, array.toString()).apply()
     }
 
+    private fun seedDefaultAllowlistIfNeeded(): AllowlistConfig {
+        val installedDefaults = if (!prefs.getBoolean(KEY_DEFAULT_APPS_SEEDED, false)) {
+            prefs.edit().putBoolean(KEY_DEFAULT_APPS_SEEDED, true).apply()
+            com.spandan.zapor.ui.PermissionsHelper.resolveInstalledDefaultApps(appContext)
+        } else {
+            emptyList()
+        }
+        val config = AllowlistConfig.createDefault(installedDefaults)
+        saveAllowlist(config)
+        return config
+    }
+
+    fun loadStreakState(): StreakState {
+        val raw = prefs.getString(KEY_STREAK_STATE, null) ?: return StreakState()
+        return runCatching {
+            val obj = JSONObject(raw)
+            StreakState(
+                currentStreakDays = obj.optInt("currentStreakDays", 0).coerceAtLeast(0),
+                longestStreakDays = obj.optInt("longestStreakDays", 0).coerceAtLeast(0),
+                lastCompletedSessionDate = if (
+                    obj.has("lastCompletedSessionDate") && !obj.isNull("lastCompletedSessionDate")
+                ) {
+                    obj.optString("lastCompletedSessionDate").takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            )
+        }.getOrElse { StreakState() }
+    }
+
+    fun saveStreakState(state: StreakState) {
+        val obj = JSONObject()
+            .put("currentStreakDays", state.currentStreakDays)
+            .put("longestStreakDays", state.longestStreakDays)
+            .put("lastCompletedSessionDate", state.lastCompletedSessionDate ?: JSONObject.NULL)
+        prefs.edit().putString(KEY_STREAK_STATE, obj.toString()).apply()
+    }
+
+    fun loadUnlockedAchievements(): Map<String, Long> {
+        val raw = prefs.getString(KEY_UNLOCKED_ACHIEVEMENTS, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<String, Long>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                result[id] = obj.optLong(id, 0L)
+            }
+            result
+        }.getOrElse { emptyMap() }
+    }
+
+    fun saveUnlockedAchievements(unlocked: Map<String, Long>) {
+        val obj = JSONObject()
+        unlocked.forEach { (id, ts) -> obj.put(id, ts) }
+        prefs.edit().putString(KEY_UNLOCKED_ACHIEVEMENTS, obj.toString()).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "zapor_prefs_v1"
         private const val KEY_ALLOWLIST = "allowlist"
+        private const val KEY_DEFAULT_APPS_SEEDED = "default_apps_seeded_v03"
         private const val KEY_ACTIVE_LOCK_STATE = "active_lock_state"
         private const val KEY_DEEP_FOCUS_RECORD = "deep_focus_record_seconds"
         private const val KEY_SESSION_HISTORY = "session_history"
+        private const val KEY_STREAK_STATE = "streak_state"
+        private const val KEY_UNLOCKED_ACHIEVEMENTS = "unlocked_achievements"
         private const val MAX_HISTORY_ENTRIES = 50
     }
 }

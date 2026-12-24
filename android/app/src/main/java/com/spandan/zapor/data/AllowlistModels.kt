@@ -46,8 +46,21 @@ data class AllowlistConfig(
     val allowedDomains: List<String> = ZaporConstants.DEFAULT_ALLOWED_DOMAINS
 ) {
     companion object {
-        fun createDefault(): AllowlistConfig = AllowlistConfig(
-            allowedApps = emptyList(),
+        val DEFAULT_ALLOWED_APPS: List<AllowedAppEntry> = listOf(
+            AllowedAppEntry(displayName = "Chrome", packageName = "com.android.chrome"),
+            AllowedAppEntry(
+                displayName = "Google",
+                packageName = "com.google.android.googlequicksearchbox"
+            ),
+            AllowedAppEntry(displayName = "YouTube", packageName = "com.google.android.youtube"),
+            AllowedAppEntry(displayName = "Gemini", packageName = "com.google.android.apps.bard"),
+            AllowedAppEntry(displayName = "ChatGPT", packageName = "com.openai.chatgpt")
+        )
+
+        fun createDefault(
+            installedDefaultApps: List<AllowedAppEntry> = emptyList()
+        ): AllowlistConfig = AllowlistConfig(
+            allowedApps = installedDefaultApps,
             allowedDomains = ZaporConstants.DEFAULT_ALLOWED_DOMAINS
         )
     }
@@ -122,7 +135,9 @@ data class FocusSnapshot(
     val isConfigReadOnly: Boolean = false,
     val canEndSession: Boolean = true,
     val lastBlockEvent: BlockEvent? = null,
-    val sessionHistory: List<SessionHistoryEntry> = emptyList()
+    val sessionHistory: List<SessionHistoryEntry> = emptyList(),
+    val streakState: StreakState = StreakState(),
+    val achievements: List<AchievementBadge> = AchievementCatalog.toBadges(emptyMap())
 )
 
 /**
