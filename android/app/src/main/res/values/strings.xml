@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ZAPOR</string>
+    <string name="accessibility_service_label">ZAPOR App Blocker</string>
+    <string name="accessibility_service_description">Monitors foreground app switches during active lockdown sessions and blocks non-allowlisted apps and System Settings.</string>
+    <string name="device_admin_label">ZAPOR Anti-Uninstall Guard</string>
+    <string name="device_admin_description">Prevents accidental or impulsive uninstallation of ZAPOR during an active focus lockdown session.</string>
+    <string name="vpn_notification_channel_name">ZAPOR Focus Shield</string>
+    <string name="vpn_notification_title">ZAPOR Lockdown Active</string>
+    <string name="vpn_notification_text">Allowlist DNS filter is guarding your Deep Focus streak.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zapor_bg">#111318</color>
+    <color name="zapor_surface">#14171D</color>
+    <color name="zapor_surface_elevated">#1C2029</color>
+    <color name="zapor_border">#262B36</color>
+    <color name="zapor_accent">#8B5CF6</color>
+    <color name="zapor_accent_hover">#A78BFA</color>
+    <color name="zapor_accent_tint">#248B5CF6</color>
+    <color name="zapor_text_primary">#F3F4F6</color>
+    <color name="zapor_text_secondary">#9CA3AF</color>
+    <color name="zapor_danger">#EF4444</color>
+</resources>
