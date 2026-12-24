@@ -6,112 +6,168 @@
 
 <img src="web-blocked/assets/zapor-logo.png" alt="ZAPOR logo" width="96" />
 
-[![Live Site](https://img.shields.io/badge/Live-zapor.pages.dev-8B5CF6?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://zapor.pages.dev)
-[![Status](https://img.shields.io/badge/Status-v1.0_in_development-1C2029?style=for-the-badge&labelColor=14171D&color=A78BFA)](https://github.com/SpandanBiswaz/Zapor)
-[![Platform](https://img.shields.io/badge/Platform-Windows_%E2%86%92_Android-1C2029?style=for-the-badge&labelColor=14171D&color=8B5CF6)](#roadmap)
-[![Open Source](https://img.shields.io/badge/Open_Source-Yes-1C2029?style=for-the-badge&labelColor=14171D&color=262B36)](https://github.com/SpandanBiswaz/Zapor)
+# ⚡ ZAPOR
 
-[**Live Website**](https://zapor.pages.dev) · [**Preview `/blocked` Screen**](https://zapor.pages.dev/blocked?site=youtube.com&deep_reset=1) · [**Report an Issue**](https://github.com/SpandanBiswaz/Zapor/issues)
+**Zero bloat. Default-deny. Built to stay locked when your willpower doesn't.**
+
+[![Live Site](https://img.shields.io/badge/Live-zapor.pages.dev-8B5CF6?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://zapor.pages.dev)
+[![Android APK](https://img.shields.io/badge/Android-CI_APK_Builds-8B5CF6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SpandanBiswaz/Zapor/actions/workflows/android-apk.yml)
+[![Windows](https://img.shields.io/badge/Windows-.NET_8_WPF-1C2029?style=for-the-badge&labelColor=14171D&color=A78BFA)](#architecture)
+[![License: MIT](https://img.shields.io/badge/License-MIT-1C2029?style=for-the-badge&labelColor=14171D&color=8B5CF6)](LICENSE)
+
+[**🌐 Live Website**](https://zapor.pages.dev) · [**🚫 Preview `/blocked` Screen**](https://zapor.pages.dev/blocked?site=youtube.com&deep_reset=1) · [**📱 Download Android APK (CI)**](https://github.com/SpandanBiswaz/Zapor/actions/workflows/android-apk.yml) · [**🐛 Report an Issue**](https://github.com/SpandanBiswaz/Zapor/issues)
 
 </div>
 
 ---
 
-> **Current Status:** Base scaffold (`v1.0`) and live web frontend (`zapor.pages.dev`) are active. No `.exe`, installer, or release binaries have been built yet.
-
-## Why Zapor?
-
-Most blockers use a **blocklist**—meaning you have to guess every distracting app or website. Zapor flips the model to **default-deny**: while a lockdown session is active, **everything is blocked by default** except what is explicitly on your Allowlist.
-
-* **Zero Bloat** — No feeds, no gamified clutter, no noisy dashboards.
-* **High Friction** — Built to be hard to bypass mid-session.
-* **Cross-Platform Vision** — Windows first (`.NET 8`), then Android (`Kotlin + Jetpack Compose`) synced over Firebase.
+> **⚡ Built for real focus:** Most blockers play whack-a-mole with a blocklist. **ZAPOR flips the script to default-deny** — while a lockdown is active, *everything* is blocked except the exact apps and study domains you allow.
 
 ---
 
-## Core Features
+## 🎯 Why ZAPOR Hits Different
 
-| Feature | How It Works |
-| :--- | :--- |
-| **Default-Deny Allowlist** | Only explicitly approved apps and domains (e.g., Kazhdyy, PDF reader, VS Code, `ncert.nic.in`, `github.com`, `khanacademy.org`) stay reachable while locked. |
-| **Dual-Timer System** | **Current Focus Time** tracks your total session (Custom Timer countdown or Strict Stopwatch count-up) and does *not* reset on slip-ups. **Deep Focus Time** tracks unbroken discipline and resets to `00:00` on every block. |
-| **Fullscreen Anti-Bypass** | Read-only config while locked, no easy quit button, Custom Timer locked until `00:00`, and high-friction exit confirmation (`StrictStopDialog`) for Strict Stopwatch sessions. |
-| **Real Browser Redirect** | Loopback (`127.0.0.1`) interception redirects blocked domains straight to `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1`, backed by a self-contained offline fallback page. |
-| **GitHub Releases Auto-Update** | Lightweight background update contract so anti-bypass patches can roll out without manual reinstalls. |
-| **Cross-Platform Firebase Sync** | Shared Firestore document schema to sync allowlists, active lock state, and Deep Focus streaks between Windows and Android. |
+* **Default-Deny Allowlist** — Stop guessing every distracting app or website. Approve only what helps you study; ZAPOR locks out the rest.
+* **Dual-Timer Accountability** — One timer tracks your total grind (**Current Focus**). The second tracks your unbroken discipline (**Deep Focus**) — and resets straight to `00:00` the instant you slip up.
+* **High-Friction Anti-Bypass** — Read-only config while locked, `com.android.settings` blocked mid-lockdown on Android, `Custom Timer` locked until `00:00`, and a strict typed confirmation for `Strict Stopwatch`.
+* **Roast-Powered `BLOCKED!` Screen** — Every distraction gets greeted with a fullscreen dark-slate purple wall and rotating roasts synced across Web, Windows, and Android.
+* **Zero Bloat & Privacy-First** — On-device Android DNS filtering (`VpnService`) with zero external servers, zero tracking, and zero browsing data leaving your phone.
+
+---
+
+## ✨ Core Features
+
+| Feature | Platform | What It Does |
+| :--- | :--- | :--- |
+| **Default-Deny Allowlist** | Windows · Android | Only approved apps and domains (e.g., `ncert.nic.in`, `github.com`, `khanacademy.org`, `zapor.pages.dev`) stay accessible while locked. |
+| **Dual-Timer Engine** | Windows · Android | **Current Focus** keeps counting through slip-ups. **Deep Focus** resets immediately to `00:00` on every block. |
+| **On-Device DNS Shield** | Android | Local `VpnService` intercepts DNS queries, returns `NXDOMAIN` for non-allowed domains, auto-allows OS/captive-portal DNS, and raises `BLOCKED!` only for foreground apps. |
+| **System Auto-Allow Guard** | Android | Automatically exempts launchers, keyboards/IMEs, System UI, permission controllers, and non-launchable services so you never lock yourself out of your phone. |
+| **In-App Permission Guides** | Android | Clear dark-slate helper dialogs walk users through Accessibility (including Android 13+ Restricted Settings), Local DNS VPN, and optional Device Admin. |
+| **Real App Icons & Return Chooser** | Android | Shows cached launcher icons in the app picker, allowed-app chips, and the `BLOCKED!` screen's **Return to Study App** chooser. |
+| **Daily Streaks & Achievements** | Android | Tracks daily streaks (`current` & `longest`) plus 6 clean badges (**First Bolt**, **Clean Run**, **Deep 15**, **Deep 60**, **3-Day Streak**, **7-Day Streak**). |
+| **Real Browser Redirect** | Web · Windows | Blocked domains redirect to `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1`, backed by an offline fallback page. |
 
 ```mermaid
 flowchart TD
-    S[Start Lockdown] --> C[Current Focus Time: keeps counting]
-    S --> D[Deep Focus Time: counts unbroken streak]
-    X[Blocked app or site triggered] --> D0[Deep Focus resets to 00:00]
-    X --> C1[Current Focus does NOT reset]
+    S[⚡ Start Lockdown] --> C[Current Focus Time<br/>counts steadily]
+    S --> D[Deep Focus Time<br/>unbroken streak]
+    X[🚫 Blocked app or site opened] --> D0[Deep Focus RESETS to 00:00]
+    X --> C1[Current Focus keeps going]
+    X --> B[Fullscreen BLOCKED! overlay + Roast]
 ```
 
-## Brand & Design System
+---
 
-| Token | Value | Usage |
-| :--- | :--- | :--- |
-| Background | `#111318` | App & site canvas |
-| Surface | `#14171D` | Cards & panels |
-| Elevated Surface | `#1C2029` | Nested UI & badges |
-| Border | `#262B36` | Subtle hairlines |
-| Primary Accent | `#8B5CF6` | Buttons, active states, bolt glow |
-| Accent Hover | `#A78BFA` | Hover states & highlights |
-| Accent Tint | `rgba(139, 92, 246, 0.14)` | Subtle pill & badge backgrounds |
-| UI Typography | `Space Grotesk` | Headings, body text, buttons |
-| Mono Typography | `JetBrains Mono` | Timers, badges, URLs |
+## 📱 Android App (`android/`)
 
-## Architecture
+Built with **Kotlin + Jetpack Compose + Material 3**, automatically compiled on GitHub Actions into a downloadable debug `.apk`.
+
+### Download the Latest APK
+1. Open [**Actions → Android Debug APK**](https://github.com/SpandanBiswaz/Zapor/actions/workflows/android-apk.yml).
+2. Click the latest green workflow run on `main`.
+3. Under **Artifacts**, download **`zapor-v0.2-debug-apk`** *(or **`zapor-v0.3-debug-apk`** once PR #5 merges)*.
+4. Install the `.apk` on your Android device (Android 8.0+ / API 26+).
+
+### First-Time Setup (No README Required!)
+ZAPOR includes built-in helper dialogs for every permission:
+* **Accessibility Shield** — Detects foreground app switches (and blocks `Settings` mid-lockdown). On Android 13+, if the toggle is grayed out: tap **Open App Info → ⋮ (3 dots) → Allow restricted settings**.
+* **Display Over Other Apps** — Raises the fullscreen `BLOCKED!` overlay.
+* **Local DNS Shield (VPN)** — Runs **100% on-device** to filter domains against your allowlist.
+* **Device Admin Guard *(Optional)*** — Prevents uninstalling ZAPOR mid-lockdown. Disable Device Admin first whenever you want to uninstall.
+
+---
+
+## 🏗️ Architecture
 
 ```text
 Zapor/
+├── android/                 # Kotlin + Jetpack Compose + Material 3 Android app
+│   └── app/src/main/java/com/spandan/zapor/
+│       ├── data/            # AllowlistModels, RoastMessages, ZaporPreferences, StreakAndAchievements
+│       ├── engine/          # StateFlow-driven DualTimerEngine
+│       ├── blocker/         # AppBlockerAccessibilityService, ZaporVpnService, ZaporDeviceAdminReceiver
+│       └── ui/              # ZaporTheme, DashboardScreen, BlockedActivity, PermissionsHelper, AppIconImage
 ├── src/
 │   ├── Zapor.Core/          # .NET 8 — Dual-timer engine, state machine, roast copy, sync & update stubs
-│   ├── Zapor.Watcher/       # .NET 8 Windows Service — Process/window monitoring & anti-bypass watchdog
-│   ├── Zapor.Network/       # .NET 8 — Loopback (127.0.0.1:47891) redirector & offline fallback page
+│   ├── Zapor.Watcher/       # .NET 8 Windows Service — Process/window monitoring & watchdog
+│   ├── Zapor.Network/       # .NET 8 — Loopback (127.0.0.1:47891) redirector & offline fallback HTML
 │   └── Zapor.App/           # .NET 8 WPF — Dark-slate purple desktop shell & BLOCKED! overlay
 ├── web-blocked/             # Zero-dependency static site deployed to zapor.pages.dev
 │   ├── assets/              # styles.css, landing.js, blocked.js, logo, banner & favicons
 │   ├── blocked/             # /blocked?site=<domain>&deep_reset=1 route
 │   ├── _headers             # Strict CSP, X-Frame-Options, nosniff
-│   └── index.html           # Main landing page + interactive /blocked demo
-├── AGENTS.md                # AI agent conventions, design tokens & security rules
-├── SELF.md                  # Living project memory, decisions & task status
+│   └── index.html           # Landing page + interactive /blocked demo
+├── .github/workflows/
+│   └── android-apk.yml      # Automated JDK 17 Gradle debug APK build & artifact upload
+├── AGENTS.md                # AI coding agent guidelines, design tokens & CSP rules
+├── SELF.md                  # Living project memory & task notes
+├── LICENSE                  # MIT License (Copyright 2026 Spandan Biswas)
 ├── Zapor.sln
-└── wrangler.toml            # Cloudflare Pages config (kept at root so it is never served publicly)
+└── wrangler.toml            # Cloudflare Pages config (kept at root, never served publicly)
 ```
 
 ```mermaid
 flowchart LR
-    A[User opens blocked app / site] --> B{In Allowlist?}
-    B -- Yes --> C[Allowed normally]
-    B -- No --> D[Zapor.Watcher / Zapor.Network]
-    D --> E[302 Redirect to zapor.pages.dev/blocked]
-    D --> F[Reset Deep Focus Timer to 00:00]
-    E -. Offline .-> G[127.0.0.1 offline fallback]
+    A[User opens app / site] --> B{On Allowlist?}
+    B -- Yes --> C[✅ Allowed normally]
+    B -- No --> D[ZAPOR Guard<br/>Accessibility / VPN / Watcher]
+    D --> E[🚫 Fullscreen BLOCKED! + Roast]
+    D --> F[⏱️ Deep Focus reset to 00:00]
+    E -. Web / Offline .-> G[zapor.pages.dev/blocked<br/>or local fallback]
 ```
 
-## Cloudflare Pages Deployment
+---
+
+## 🎨 Brand & Design System
+
+Every platform — Web, Windows WPF, Offline Fallback, and Android Compose — shares the exact same dark-slate purple design tokens:
+
+| Token | Value | Usage |
+| :--- | :--- | :--- |
+| Background | `#111318` | App & site canvas |
+| Surface | `#14171D` | Cards & panels |
+| Elevated Surface | `#1C2029` | Nested UI & chips |
+| Border | `#262B36` | Subtle hairlines |
+| Primary Accent | `#8B5CF6` | Buttons, active states, bolt glow |
+| Accent Hover | `#A78BFA` | Highlights & hover states |
+| Accent Tint | `rgba(139, 92, 246, 0.14)` | Pills, badges & unlocked achievements |
+| Text Primary | `#F3F4F6` | Headings & primary values |
+| Text Secondary | `#9CA3AF` | Descriptions & metadata |
+| Danger | `#EF4444` | Slip-up resets & strict unlock actions |
+
+---
+
+## 🚀 Cloudflare Pages Deployment
 
 `zapor.pages.dev` auto-deploys from `main` with build output directory set to `web-blocked`.
 
-To deploy manually from the repository root:
+Deploy manually from the repository root:
 
 ```bash
 npx wrangler pages deploy web-blocked --project-name=zapor
 ```
 
-## Roadmap
+---
 
-* [x] **v1.0 Base & Website** — Solution scaffold, purple dark-slate theme, live `zapor.pages.dev` landing page & `/blocked` screen
-* [ ] **Windows Enforcement** — Native `Zapor.Watcher` window/process hooks, IPC pipe, `Zapor.Network` hosts-file guard & loopback redirect server
-* [ ] **Sync & Auto-Update** — Wire live Firestore sync and signed GitHub Releases updater
-* [ ] **Windows Release** — First `.exe` build and installer once enforcement is complete
-* [ ] **Android Companion** — Cross-platform mobile lockdown (`Kotlin + Jetpack Compose`) synced with Windows
+## 🗺️ Roadmap
+
+* [x] **Web & Base Scaffold** — Live `zapor.pages.dev` landing page, CSP-hardened `/blocked` screen, and `.NET 8` desktop solution scaffold
+* [x] **Android v0.1** — Jetpack Compose app, dual-timer engine, Accessibility blocker, local DNS VPN, Device Admin guard & CI APK workflow
+* [x] **Android v0.2** — Dynamic system/launcher/IME auto-allow, background OS DNS fix & in-app permission helper dialogs
+* [x] **Android v0.3** — Real cached app icons, installed-only default study/web apps, `BLOCKED!` return-app chooser, Daily Streaks & Achievements *(open in PR #5)*
+* [ ] **Windows Enforcement** — Native `Zapor.Watcher` hooks, IPC pipe, `Zapor.Network` hosts guard & loopback redirect server
+* [ ] **Cross-Platform Sync** — Live Firebase Firestore sync between Windows & Android
+* [ ] **Windows Release** — First `.exe` build and installer once native enforcement lands
+
+---
+
+## 📄 License
+
+Licensed under the [**MIT License**](LICENSE) — Copyright © 2026 **Spandan Biswas**.
 
 ---
 
 <div align="center">
-<sub>Built by <a href="https://github.com/SpandanBiswaz">SpandanBiswaz</a> · Open-source study lockdown</sub>
+<sub>⚡ Built by <a href="https://github.com/SpandanBiswaz">SpandanBiswaz</a> · Open-source study lockdown</sub>
 </div>
