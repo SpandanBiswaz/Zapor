@@ -18,6 +18,13 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
 
         _viewModel.DistractionBlocked += OnDistractionBlocked;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+    }
+
+    public void EmergencyCleanup()
+    {
+        _blockedOverlay?.ForceClose();
+        _viewModel.Dispose();
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -33,16 +40,15 @@ public partial class MainWindow : Window
             }
 
             // Strict Stopwatch requires high-friction confirmation before closing.
-            var dialog = new StrictStopDialog { Owner = this };
-            var confirmed = dialog.ShowDialog() == true && dialog.IsConfirmed;
-            if (!_viewModel.TryEndSession(confirmed, out _))
+            if (!TryConfirmStrictStop())
             {
                 e.Cancel = true;
                 return;
             }
         }
 
-        _blockedOverlay?.Close();
+        _blockedOverlay?.ForceClose();
+        _viewModel.Dispose();
         base.OnClosing(e);
     }
 
@@ -56,28 +62,47 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (WindowState == WindowState.Minimized)
+        if (_viewModel.IsOverlayActive)
         {
-            _viewModel.TriggerDistractionBlock(BlockReason.LockedWindowMinimized, "Zapor.App");
             return;
         }
 
-        if (_wasFullscreenLocked && WindowState == WindowState.Normal)
+        if (WindowState == WindowState.Minimized)
         {
-            _viewModel.TriggerDistractionBlock(BlockReason.LockedWindowExitedFullscreen, "Zapor.App");
+            _viewModel.TriggerDistractionBlock(BlockReason.LockedWindowMinimized, "Minimized locked window (Zapor.App)");
+            return;
+        }
+
+        if (_viewModel.EnforceFullscreenOnLockedWindow && _wasFullscreenLocked && WindowState == WindowState.Normal)
+        {
+            _viewModel.TriggerDistractionBlock(BlockReason.LockedWindowExitedFullscreen, "Exited fullscreen (Zapor.App)");
         }
     }
 
-    protected override void OnDeactivated(EventArgs e)
+    private void OnStrictStopClicked(object sender, RoutedEventArgs e)
     {
-        base.OnDeactivated(e);
+        TryConfirmStrictStop();
+    }
 
-        // Stub hook: in Phase 1, Zapor.Watcher resolves the exact foreground process name
-        // via IPC so switching to an allowlisted study app (e.g. Kazhdyy, VS Code) is permitted
-        // while every non-allowed app triggers BLOCKED! immediately.
-        if (_viewModel.IsLocked && _blockedOverlay is null)
+    private bool TryConfirmStrictStop()
+    {
+        var dialog = new StrictStopDialog { Owner = this };
+        var confirmed = dialog.ShowDialog() == true && dialog.IsConfirmed;
+        return _viewModel.TryEndSession(confirmed, out _);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.CurrentState) &&
+            _viewModel.CurrentState == SessionState.Completed &&
+            _blockedOverlay is not null)
         {
-            // Intentionally left non-destructive in the scaffold until Zapor.Watcher IPC is wired.
+            Dispatcher.Invoke(() =>
+            {
+                _blockedOverlay?.ForceClose();
+                _blockedOverlay = null;
+                _viewModel.IsOverlayActive = false;
+            });
         }
     }
 
@@ -85,19 +110,37 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
+            var lastAllowed = _viewModel.LastAllowedProcessName;
+
             if (_blockedOverlay is not null)
             {
-                _blockedOverlay.UpdateBlockEvent(blockEvent);
+                _blockedOverlay.UpdateBlockEvent(blockEvent, lastAllowed);
                 _blockedOverlay.Activate();
                 return;
             }
 
-            _blockedOverlay = new BlockedOverlayWindow(blockEvent);
+            _viewModel.IsOverlayActive = true;
+            _blockedOverlay = new BlockedOverlayWindow(blockEvent, lastAllowed);
             _blockedOverlay.Closed += (_, _) =>
             {
+                var returnToApp = _blockedOverlay?.ReturnToAllowedAppRequested == true;
                 _blockedOverlay = null;
                 _viewModel.ReturnFromBlockedOverlay();
+
+                if (returnToApp && _viewModel.TryReturnToAllowedApp())
+                {
+                    return;
+                }
+
+                if (WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                }
+
+                Show();
+                Activate();
             };
+
             _blockedOverlay.Show();
             _blockedOverlay.Activate();
         });

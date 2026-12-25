@@ -11,17 +11,33 @@
 **Zero bloat. Default-deny. Built to stay locked when your willpower doesn't.**
 
 [![Live Site](https://img.shields.io/badge/Live-zapor.pages.dev-8B5CF6?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://zapor.pages.dev)
-[![Android APK](https://img.shields.io/badge/Android-CI_APK_Builds-8B5CF6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SpandanBiswaz/Zapor/actions/workflows/android-apk.yml)
-[![Windows](https://img.shields.io/badge/Windows-.NET_8_WPF-1C2029?style=for-the-badge&labelColor=14171D&color=A78BFA)](#architecture)
+[![Windows Release](https://img.shields.io/badge/Windows-v1.0.0_EXE-8B5CF6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SpandanBiswaz/Zapor/releases/tag/v1.0.0-win)
+[![Android Release](https://img.shields.io/badge/Android-v0.3.0_APK-8B5CF6?style=for-the-badge&logo=android&logoColor=white)](https://github.com/SpandanBiswaz/Zapor/releases/tag/v0.3.0)
 [![License: MIT](https://img.shields.io/badge/License-MIT-1C2029?style=for-the-badge&labelColor=14171D&color=8B5CF6)](LICENSE)
 
-[**🌐 Live Website**](https://zapor.pages.dev) · [**🚫 Preview `/blocked` Screen**](https://zapor.pages.dev/blocked?site=youtube.com&deep_reset=1) · [**📱 Download Android APK (CI)**](https://github.com/SpandanBiswaz/Zapor/actions/workflows/android-apk.yml) · [**🐛 Report an Issue**](https://github.com/SpandanBiswaz/Zapor/issues)
+[**🌐 Live Website**](https://zapor.pages.dev) · [**🚫 Preview `/blocked` Screen**](https://zapor.pages.dev/blocked?site=youtube.com&deep_reset=1) · [**⬇️ Releases (Win v1.0.0 · Android v0.3.0)**](https://github.com/SpandanBiswaz/Zapor/releases) · [**🐛 Report an Issue**](https://github.com/SpandanBiswaz/Zapor/issues)
 
 </div>
 
 ---
 
-> **⚡ Built for real focus:** Most blockers play whack-a-mole with a blocklist. **ZAPOR flips the script to default-deny** — while a lockdown is active, *everything* is blocked except the exact apps and study domains you allow.
+> **⚡ Current Status:** **Windows v1.0.0 `.exe`** and **Android v0.3.0 `.apk`** are now released on [**GitHub Releases**](https://github.com/SpandanBiswaz/Zapor/releases).
+>
+> **Built for real focus:** Most blockers play whack-a-mole with a blocklist. **ZAPOR flips the script to default-deny** — while a lockdown is active, *everything* is blocked except the exact apps and study domains you allow.
+
+---
+
+## ⬇️ Download & Run
+
+Grab the latest standalone builds from [**GitHub Releases**](https://github.com/SpandanBiswaz/Zapor/releases):
+
+* **Windows (`Zapor-v1.0.0-win-x64.exe`):** Standalone single-file `.exe` (no separate .NET runtime install required).
+  * Double-click to run with real foreground app blocking, OS/Microsoft service auto-allow, minimize/fullscreen detection, and the local loopback redirector (`127.0.0.1:47891`).
+  * **Website blocking (`hosts` file guard):** Right-click and choose **Run as Administrator** so ZAPOR can atomically apply and restore Windows `hosts` rules during lockdown.
+  * Local config, allowlist, fullscreen toggle, and records persist at `%AppData%\Zapor\config.json`.
+* **Android (`zapor-v0.3.0-debug.apk`):** Sideload on Android 8.0+ (API 26+).
+  * If **Google Play Protect** prompts on install, review and allow installation for the open-source APK.
+  * On **Android 13+**, if the Accessibility toggle is grayed out (**Restricted Settings**), open **App Info → ⋮ (3 dots) → Allow restricted settings**, then enable the shield.
 
 ---
 
@@ -41,6 +57,8 @@
 | :--- | :--- | :--- |
 | **Default-Deny Allowlist** | Windows · Android | Only approved apps and domains (e.g., `ncert.nic.in`, `github.com`, `khanacademy.org`, `zapor.pages.dev`) stay accessible while locked. |
 | **Dual-Timer Engine** | Windows · Android | **Current Focus** keeps counting through slip-ups. **Deep Focus** resets immediately to `00:00` on every block. |
+| **Win32 App & Window Guard** | Windows | Real `GetForegroundWindow` / `IsIconic` / `GetWindowRect` polling with OS/Microsoft service auto-allow, `SystemSettings`/`Taskmgr`/`regedit` blocking, and minimize + optional fullscreen-exit detection. |
+| **Loopback Redirector & Hosts Guard** | Windows | Local `127.0.0.1:47891` server redirects blocked domains to `zapor.pages.dev/blocked` with offline HTML fallback, paired with an atomic backup/restore `hosts` guard (Admin). |
 | **On-Device DNS Shield** | Android | Local `VpnService` intercepts DNS queries, returns `NXDOMAIN` for non-allowed domains, auto-allows OS/captive-portal DNS, and raises `BLOCKED!` only for foreground apps. |
 | **System Auto-Allow Guard** | Android | Automatically exempts launchers, keyboards/IMEs, System UI, permission controllers, and non-launchable services so you never lock yourself out of your phone. |
 | **In-App Permission Guides** | Android | Clear dark-slate helper dialogs walk users through Accessibility (including Android 13+ Restricted Settings), Local DNS VPN, and optional Device Admin. |
@@ -155,10 +173,10 @@ npx wrangler pages deploy web-blocked --project-name=zapor
 * [x] **Web & Base Scaffold** — Live `zapor.pages.dev` landing page, CSP-hardened `/blocked` screen, and `.NET 8` desktop solution scaffold
 * [x] **Android v0.1** — Jetpack Compose app, dual-timer engine, Accessibility blocker, local DNS VPN, Device Admin guard & CI APK workflow
 * [x] **Android v0.2** — Dynamic system/launcher/IME auto-allow, background OS DNS fix & in-app permission helper dialogs
-* [x] **Android v0.3** — Real cached app icons, installed-only default study/web apps, `BLOCKED!` return-app chooser, Daily Streaks & Achievements *(open in PR #5)*
-* [ ] **Windows Enforcement** — Native `Zapor.Watcher` hooks, IPC pipe, `Zapor.Network` hosts guard & loopback redirect server
+* [x] **Android v0.3** — Real cached app icons, installed-only default study/web apps, `BLOCKED!` return-app chooser, Daily Streaks & Achievements *(released as `v0.3.0`)*
+* [x] **Windows Enforcement (`v1.0.0-win`)** — Real `Zapor.Watcher` Win32 polling, OS/Microsoft service auto-allow, minimize/fullscreen detection, `ZaporLockPipe` IPC, `Zapor.Network` loopback redirector (`127.0.0.1:47891`), atomic `hosts` guard, and `%AppData%\Zapor\config.json` persistence
+* [x] **Windows Release (`v1.0.0-win`)** — Standalone single-file `Zapor-v1.0.0-win-x64.exe` published on GitHub Releases
 * [ ] **Cross-Platform Sync** — Live Firebase Firestore sync between Windows & Android
-* [ ] **Windows Release** — First `.exe` build and installer once native enforcement lands
 
 ---
 

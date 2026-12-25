@@ -7,7 +7,7 @@ public static class ZaporConstants
 {
     public const string ProductName = "Zapor";
     public const string ProductDisplayName = "ZAPOR";
-    public const string IpcPipeName = "Zapor.Watcher.Ipc.v1";
+    public const string IpcPipeName = "ZaporLockPipe";
     public const string ServiceName = "ZaporWatcherService";
 
     public const string LoopbackHost = "127.0.0.1";

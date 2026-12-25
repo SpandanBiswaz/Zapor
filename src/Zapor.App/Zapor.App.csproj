@@ -17,6 +17,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Zapor.Core\Zapor.Core.csproj" />
     <ProjectReference Include="..\Zapor.Network\Zapor.Network.csproj" />
+    <ProjectReference Include="..\Zapor.Watcher\Zapor.Watcher.csproj" />
   </ItemGroup>
 
 </Project>

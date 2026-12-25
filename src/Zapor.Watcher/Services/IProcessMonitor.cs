@@ -8,7 +8,11 @@ public sealed record ForegroundWindowSnapshot(
     string ProcessName,
     string WindowTitle,
     bool IsMinimized,
-    bool IsFullscreen);
+    bool IsFullscreen,
+    nint WindowHandle = 0,
+    string? ExecutablePath = null,
+    bool IsVisible = true,
+    bool IsMaximized = false);
 
 /// <summary>
 /// Monitors foreground windows and running processes against the active Zapor allowlist.
@@ -18,4 +22,12 @@ public interface IProcessMonitor
     ForegroundWindowSnapshot? GetForegroundWindow();
 
     IReadOnlyList<string> GetRunningProcessNames();
+
+    bool IsWindowMinimized(nint windowHandle);
+
+    bool IsWindowValid(nint windowHandle);
+
+    bool IsWindowFullscreenOrMaximized(nint windowHandle);
+
+    bool TryFocusWindow(nint windowHandle);
 }
