@@ -10,20 +10,18 @@ public partial class App : Application
 {
     private readonly IAutoUpdateService _updateService = new GitHubAutoUpdateStub();
     private readonly HostsFileGuard _exitHostsGuard = new();
+    private readonly BrowserPolicyGuard _exitPolicyGuard = new();
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // Guaranteed hosts-file cleanup on exit or unhandled crash.
-        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
-            _exitHostsGuard.RestoreSynchronously(HostsFileGuard.DefaultBackupPath);
-
-        DispatcherUnhandledException += (_, _) =>
-            _exitHostsGuard.RestoreSynchronously(HostsFileGuard.DefaultBackupPath);
+        // Guaranteed browser policy & hosts-file cleanup on exit or unhandled crash.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => RestoreSystemState();
+        DispatcherUnhandledException += (_, _) => RestoreSystemState();
 
         // Fire-and-forget update check against GitHub Releases.
-        var currentVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
+        var currentVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 1, 0);
         _ = CheckForUpdatesSilentlyAsync(currentVersion);
     }
 
@@ -34,8 +32,14 @@ public partial class App : Application
             mainWindow.EmergencyCleanup();
         }
 
-        _exitHostsGuard.RestoreSynchronously(HostsFileGuard.DefaultBackupPath);
+        RestoreSystemState();
         base.OnExit(e);
+    }
+
+    private void RestoreSystemState()
+    {
+        _exitPolicyGuard.RestoreSynchronously(BrowserPolicyGuard.DefaultBackupPath);
+        _exitHostsGuard.RestoreSynchronously(HostsFileGuard.DefaultBackupPath);
     }
 
     private async Task CheckForUpdatesSilentlyAsync(Version currentVersion)

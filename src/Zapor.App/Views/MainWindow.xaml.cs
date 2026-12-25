@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Input;
+using Microsoft.Win32;
 using Zapor.App.ViewModels;
 using Zapor.Core.Models;
 
@@ -76,6 +78,44 @@ public partial class MainWindow : Window
         if (_viewModel.EnforceFullscreenOnLockedWindow && _wasFullscreenLocked && WindowState == WindowState.Normal)
         {
             _viewModel.TriggerDistractionBlock(BlockReason.LockedWindowExitedFullscreen, "Exited fullscreen (Zapor.App)");
+        }
+    }
+
+    private void OnBrowseAppClicked(object sender, RoutedEventArgs e)
+    {
+        if (!_viewModel.IsConfigEditable)
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Select an allowed Windows application",
+            Filter = "Applications (*.exe)|*.exe|All files (*.*)|*.*",
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            _viewModel.AddAppFromExecutablePath(dialog.FileName);
+        }
+    }
+
+    private void OnNewAppKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _viewModel.AddAppCommand.CanExecute(null))
+        {
+            _viewModel.AddAppCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    private void OnNewDomainKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && _viewModel.AddDomainCommand.CanExecute(null))
+        {
+            _viewModel.AddDomainCommand.Execute(null);
+            e.Handled = true;
         }
     }
 

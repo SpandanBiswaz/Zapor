@@ -10,9 +10,25 @@
     <AssemblyName>Zapor.App</AssemblyName>
     <LangVersion>12.0</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <!-- Logo placeholder: once Assets\zapor.ico is provided, uncomment the line below -->
-    <!-- <ApplicationIcon>Assets\zapor.ico</ApplicationIcon> -->
+    <ApplicationIcon>Assets\zapor.ico</ApplicationIcon>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <Product>ZAPOR</Product>
+    <Authors>Spandan Biswaz</Authors>
+    <Company>Spandan Biswaz</Company>
+    <Description>Default-deny study lockdown for Windows</Description>
+    <Copyright>Copyright © 2026 Spandan Biswaz</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\zapor-logo.png" />
+    <Resource Include="Assets\zapor.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Zapor.Core\Zapor.Core.csproj" />
