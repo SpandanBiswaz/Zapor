@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="BLOCKED! — ZAPOR"
+        Icon="/Assets/zapor.ico"
         WindowStyle="None"
         WindowState="Maximized"
         ResizeMode="NoResize"
@@ -19,21 +20,19 @@
                 VerticalAlignment="Center">
             <StackPanel HorizontalAlignment="Center">
 
-                <!-- Stylized purple Z mark matching web & Android -->
-                <Border Width="64"
-                        Height="64"
-                        CornerRadius="12"
+                <!-- Real Zapor Logo -->
+                <Border Width="72"
+                        Height="72"
+                        CornerRadius="16"
                         Background="{StaticResource AccentTintBrush}"
                         BorderBrush="{StaticResource AccentBrush}"
                         BorderThickness="1"
+                        Padding="8"
                         HorizontalAlignment="Center"
                         Margin="0,0,0,22">
-                    <TextBlock Text="Z"
-                               FontSize="34"
-                               FontWeight="ExtraBold"
-                               Foreground="{StaticResource AccentHoverBrush}"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
+                    <Image Source="/Assets/zapor-logo.png"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Stretch="Uniform" />
                 </Border>
 
                 <TextBlock x:Name="HeadlineText"
@@ -100,7 +99,7 @@
                     <Button Style="{StaticResource SecondaryButton}"
                             Content="Back to Zapor"
                             Padding="18,12"
-                            FontSize="14"
+                            FontSize="13.5"
                             Click="OnBackToZaporClicked" />
                 </StackPanel>
             </StackPanel>

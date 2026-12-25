@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Threading;
@@ -15,7 +16,8 @@ namespace Zapor.App.ViewModels;
 /// <summary>
 /// Full WPF view model connecting Zapor.Core's dual-timer engine and state machine,
 /// local JSON persistence (%AppData%\Zapor\config.json), Named Pipe IPC (ZaporLockPipe),
-/// Zapor.Watcher Win32 enforcement engine, and Zapor.Network loopback redirector + hosts guard.
+/// Zapor.Watcher Win32 enforcement engine, Zapor.Network loopback redirector + hosts guard,
+/// and strict default-deny BrowserPolicyGuard (Chrome, Edge, Brave).
 /// </summary>
 public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 {
@@ -25,11 +27,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private readonly LocalStateStore _stateStore = new();
     private readonly LocalRedirectServer _redirectServer = new();
     private readonly HostsFileGuard _hostsGuard = new();
+    private readonly BrowserPolicyGuard _browserPolicyGuard = new();
     private readonly Win32ProcessMonitor _processMonitor = new();
     private readonly NamedPipeIpcNotifier _ipcNotifier = new();
     private readonly NamedPipeIpcServer _ipcServer;
     private readonly WindowWatcherEngine _watcherEngine;
     private readonly DispatcherTimer _tickTimer;
+    private readonly DispatcherTimer _deepFocusFlashTimer;
     private readonly ZaporConfig _config;
 
     private SessionMode _selectedMode;
@@ -37,16 +41,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     private bool _enforceFullscreenOnLockedWindow;
     private string _newAppInput = string.Empty;
     private string _newDomainInput = string.Empty;
-    private string? _selectedApp;
-    private string? _selectedDomain;
     private string _currentFocusDisplay = "60:00";
     private string _deepFocusDisplay = "00:00";
     private string _bestDeepFocusDisplay = "00:00";
-    private string _statusMessage = "Ready — default-deny allowlist armed";
-    private string _hostsStatusText;
+    private string _statusMessage = "Ready to lock down";
+    private string _browserPolicyStatusText;
+    private bool _isBrowserPolicyArmed;
+    private bool _isDeepFocusFlashing;
     private int _slipUpCount;
     private bool _isOverlayActive;
     private bool _hostsAppliedForCurrentSession;
+    private bool _browserPolicyAppliedForCurrentSession;
     private bool _disposed;
 
     public MainViewModel()
@@ -61,6 +66,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _stateMachine.DistractionBlocked += (_, blockEvent) => RunOnUiThread(() =>
         {
             RecordSlipUp();
+            TriggerDeepFocusRedFlash();
             DistractionBlocked?.Invoke(this, blockEvent);
         });
 
@@ -80,7 +86,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         foreach (var app in _config.Allowlist.AllowedApps)
         {
-            AllowedApps.Add(FormatAppEntry(app));
+            AllowedApps.Add(BuildAppItem(app));
         }
 
         foreach (var domain in _config.Allowlist.AllowedDomains)
@@ -93,14 +99,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             ? FocusSnapshot.FormatTimer(TimeSpan.FromMinutes(_customMinutes))
             : "00:00";
 
-        _hostsStatusText = _hostsGuard.IsElevated
-            ? "Admin active — hosts-file blocking armed"
-            : "Standard mode — run as Admin for hosts-file blocking";
+        _browserPolicyStatusText = _hostsGuard.IsElevated
+            ? "Strict Browser Policy ready (HKLM · Chrome, Edge, Brave + hosts guard)"
+            : "Strict Browser Policy ready (HKCU · Chrome, Edge, Brave)";
 
         AddAppCommand = new RelayCommand(_ => AddApp(), _ => IsConfigEditable);
-        RemoveAppCommand = new RelayCommand(_ => RemoveSelectedApp(), _ => IsConfigEditable && !string.IsNullOrEmpty(SelectedApp));
+        RemoveAppCommand = new RelayCommand(param =>
+        {
+            if (param is AllowedAppItem item)
+            {
+                RemoveAppItem(item);
+            }
+        }, _ => IsConfigEditable);
         AddDomainCommand = new RelayCommand(_ => AddDomain(), _ => IsConfigEditable);
-        RemoveDomainCommand = new RelayCommand(_ => RemoveSelectedDomain(), _ => IsConfigEditable && !string.IsNullOrEmpty(SelectedDomain));
+        RemoveDomainCommand = new RelayCommand(param =>
+        {
+            if (param is string domain)
+            {
+                RemoveDomain(domain);
+            }
+        }, _ => IsConfigEditable);
+        SetPresetMinutesCommand = new RelayCommand(param =>
+        {
+            if (param is string text && int.TryParse(text, out var mins))
+            {
+                CustomMinutes = mins;
+            }
+            else if (param is int m)
+            {
+                CustomMinutes = m;
+            }
+        }, _ => IsConfigEditable && IsCustomTimerSelected);
         StartLockdownCommand = new RelayCommand(_ => StartLockdown(), _ => !IsLocked);
 
         _tickTimer = new DispatcherTimer
@@ -110,26 +139,37 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _tickTimer.Tick += (_, _) => ApplySnapshot(_stateMachine.Tick());
         _tickTimer.Start();
 
+        _deepFocusFlashTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(2.5)
+        };
+        _deepFocusFlashTimer.Tick += (_, _) =>
+        {
+            _deepFocusFlashTimer.Stop();
+            IsDeepFocusFlashing = false;
+        };
+
         _redirectServer.DomainBlocked += (_, domain) =>
         {
             _ = _ipcNotifier.NotifyBlockedAsync(BlockReason.DisallowedDomainVisited, domain);
         };
 
-        // Start IPC listener immediately and recover any orphaned hosts backup from a prior crash.
+        // Start IPC listener immediately and recover any orphaned hosts/policy backups from an unclean exit.
         _ipcServer.Start();
-        _ = _hostsGuard.RecoverOrphanedBackupIfNeededAsync(HostsFileGuard.DefaultBackupPath);
+        _ = RecoverOrphanedProtectionBackupsAsync();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler<BlockEvent>? DistractionBlocked;
 
-    public ObservableCollection<string> AllowedApps { get; } = [];
+    public ObservableCollection<AllowedAppItem> AllowedApps { get; } = [];
     public ObservableCollection<string> AllowedDomains { get; } = [];
 
     public RelayCommand AddAppCommand { get; }
     public RelayCommand RemoveAppCommand { get; }
     public RelayCommand AddDomainCommand { get; }
     public RelayCommand RemoveDomainCommand { get; }
+    public RelayCommand SetPresetMinutesCommand { get; }
     public RelayCommand StartLockdownCommand { get; }
 
     public SessionState CurrentState => _stateMachine.State;
@@ -138,32 +178,43 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsStrictStopwatchActive => IsLocked && _selectedMode == SessionMode.StrictStopwatch;
     public bool IsElevated => _hostsGuard.IsElevated;
 
+    public string ElevationBadgeText => IsElevated ? "ADMIN" : "STANDARD";
+
+    public string SessionStateBadgeText => CurrentState switch
+    {
+        SessionState.BlockedOverlay => "BLOCKED",
+        SessionState.ActiveLocked => "LOCKED",
+        SessionState.Completed => "DONE",
+        _ => "IDLE"
+    };
+
+    public int AllowedAppsCount => AllowedApps.Count;
+    public int AllowedDomainsCount => AllowedDomains.Count;
+
+    public bool IsBrowserPolicyArmed
+    {
+        get => _isBrowserPolicyArmed;
+        private set
+        {
+            _isBrowserPolicyArmed = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsDeepFocusFlashing
+    {
+        get => _isDeepFocusFlashing;
+        private set
+        {
+            _isDeepFocusFlashing = value;
+            OnPropertyChanged();
+        }
+    }
+
     public bool IsOverlayActive
     {
         get => _isOverlayActive;
         set => _isOverlayActive = value;
-    }
-
-    public string? SelectedApp
-    {
-        get => _selectedApp;
-        set
-        {
-            _selectedApp = value;
-            OnPropertyChanged();
-            RemoveAppCommand.RaiseCanExecuteChanged();
-        }
-    }
-
-    public string? SelectedDomain
-    {
-        get => _selectedDomain;
-        set
-        {
-            _selectedDomain = value;
-            OnPropertyChanged();
-            RemoveDomainCommand.RaiseCanExecuteChanged();
-        }
     }
 
     public bool EnforceFullscreenOnLockedWindow
@@ -200,6 +251,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             OnPropertyChanged(nameof(IsCustomTimerSelected));
             OnPropertyChanged(nameof(IsStrictStopwatchSelected));
             OnPropertyChanged(nameof(IsStrictStopwatchActive));
+            SetPresetMinutesCommand.RaiseCanExecuteChanged();
             CurrentFocusDisplay = value == SessionMode.CustomTimer
                 ? FocusSnapshot.FormatTimer(TimeSpan.FromMinutes(Math.Max(1, _customMinutes)))
                 : "00:00";
@@ -275,10 +327,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         private set { _statusMessage = value; OnPropertyChanged(); }
     }
 
-    public string HostsStatusText
+    public string BrowserPolicyStatusText
     {
-        get => _hostsStatusText;
-        private set { _hostsStatusText = value; OnPropertyChanged(); }
+        get => _browserPolicyStatusText;
+        private set { _browserPolicyStatusText = value; OnPropertyChanged(); }
     }
 
     public int SlipUpCount
@@ -290,6 +342,35 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public string LastAllowedProcessName => _watcherEngine.LastAllowedProcessName;
 
     public bool TryReturnToAllowedApp() => _watcherEngine.TryReturnToLastAllowedApp();
+
+    public void AddAppFromExecutablePath(string executablePath)
+    {
+        if (IsLocked || string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
+        {
+            return;
+        }
+
+        var stem = WindowsSystemAllowlist.NormalizeProcessName(Path.GetFileName(executablePath));
+        if (string.IsNullOrWhiteSpace(stem))
+        {
+            return;
+        }
+
+        var display = FormatFriendlyAppName(executablePath, stem);
+        if (AllowedApps.Any(a => a.ProcessName.Equals(stem, StringComparison.OrdinalIgnoreCase)))
+        {
+            return;
+        }
+
+        AllowedApps.Add(BuildAppItem(new AllowedAppEntry
+        {
+            DisplayName = display,
+            ProcessName = stem,
+            ExecutablePath = executablePath
+        }));
+        OnPropertyChanged(nameof(AllowedAppsCount));
+        PersistCurrentConfig();
+    }
 
     public void StartLockdown()
     {
@@ -311,8 +392,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _ = _syncService.PushActiveLockStateAsync("local", _timerEngine.ToActiveLockState());
 
         StatusMessage = _selectedMode == SessionMode.CustomTimer
-            ? "LOCKED — Custom Timer active (cannot exit before 00:00)"
-            : "LOCKED — Strict Stopwatch active (high-friction stop required)";
+            ? $"Locked · Custom Timer ({_customMinutes}m)"
+            : "Locked · Strict Stopwatch";
     }
 
     public void TriggerDistractionBlock(BlockReason reason, string target)
@@ -349,7 +430,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
 
             _ = StopProtectionAsync();
-            StatusMessage = "Session unlocked.";
+            StatusMessage = "Session unlocked";
         }
         else
         {
@@ -359,8 +440,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         return ended;
     }
 
-    public void EmergencyRestoreHostsSync()
+    public void EmergencyRestoreSystemStateSync()
     {
+        if (_browserPolicyAppliedForCurrentSession)
+        {
+            _browserPolicyGuard.RestoreSynchronously(BrowserPolicyGuard.DefaultBackupPath);
+            _browserPolicyAppliedForCurrentSession = false;
+        }
+
         if (_hostsAppliedForCurrentSession)
         {
             _hostsGuard.RestoreSynchronously(HostsFileGuard.DefaultBackupPath);
@@ -368,35 +455,73 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private async Task RecoverOrphanedProtectionBackupsAsync()
+    {
+        try
+        {
+            var recoveredPolicy = await _browserPolicyGuard
+                .RecoverOrphanedBackupIfNeededAsync(BrowserPolicyGuard.DefaultBackupPath)
+                .ConfigureAwait(false);
+            await _hostsGuard
+                .RecoverOrphanedBackupIfNeededAsync(HostsFileGuard.DefaultBackupPath)
+                .ConfigureAwait(false);
+
+            if (recoveredPolicy)
+            {
+                RunOnUiThread(() => StatusMessage = "Recovered browser policies from previous exit");
+            }
+        }
+        catch
+        {
+            // Non-fatal on startup.
+        }
+    }
+
     private async Task StartNetworkProtectionAsync()
     {
+        var allowlist = BuildAllowlistConfig();
+
+        // 1. Start local loopback redirector (127.0.0.1:47891) for loopback checks & offline fallback.
         try
         {
             await _redirectServer.StartAsync().ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch
         {
-            RunOnUiThread(() => HostsStatusText = $"Loopback warning: {ex.Message}");
+            // Keep policy guard active even if port 47891 is already bound.
         }
 
-        if (!_hostsGuard.IsElevated)
+        // 2. Apply strict default-deny Browser Policy (Chrome, Edge, Brave: URLBlocklist=["*"]).
+        var policyResult = await _browserPolicyGuard
+            .ApplyLockdownPolicyAsync(allowlist, BrowserPolicyGuard.DefaultBackupPath)
+            .ConfigureAwait(false);
+
+        _browserPolicyAppliedForCurrentSession = policyResult.Applied;
+
+        // 3. Apply elevated hosts-file guard as an additional network layer.
+        var hostsSuffix = string.Empty;
+        if (_hostsGuard.IsElevated)
         {
-            RunOnUiThread(() => HostsStatusText = "Loopback active (127.0.0.1:47891) · Run as Admin for hosts blocking");
-            return;
+            try
+            {
+                await _hostsGuard.BackupAsync(HostsFileGuard.DefaultBackupPath).ConfigureAwait(false);
+                await _hostsGuard.ApplyLockdownPolicyAsync(allowlist).ConfigureAwait(false);
+                _hostsAppliedForCurrentSession = true;
+                hostsSuffix = " + hosts guard";
+            }
+            catch
+            {
+                hostsSuffix = " (hosts skipped)";
+            }
         }
 
-        try
+        RunOnUiThread(() =>
         {
-            var allowlist = BuildAllowlistConfig();
-            await _hostsGuard.BackupAsync(HostsFileGuard.DefaultBackupPath).ConfigureAwait(false);
-            await _hostsGuard.ApplyLockdownPolicyAsync(allowlist).ConfigureAwait(false);
-            _hostsAppliedForCurrentSession = true;
-            RunOnUiThread(() => HostsStatusText = "Hosts guard & loopback (127.0.0.1:47891) active");
-        }
-        catch (Exception ex)
-        {
-            RunOnUiThread(() => HostsStatusText = $"Hosts guard skipped: {ex.Message}");
-        }
+            IsBrowserPolicyArmed = policyResult.Applied;
+            BrowserPolicyStatusText = policyResult.Applied
+                ? $"{policyResult.StatusMessage}{hostsSuffix}"
+                : policyResult.StatusMessage;
+        });
     }
 
     private async Task StopProtectionAsync()
@@ -404,25 +529,39 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         await _watcherEngine.StopAsync().ConfigureAwait(false);
         await _redirectServer.StopAsync().ConfigureAwait(false);
 
+        if (_browserPolicyAppliedForCurrentSession)
+        {
+            try
+            {
+                await _browserPolicyGuard.RestoreAsync(BrowserPolicyGuard.DefaultBackupPath).ConfigureAwait(false);
+                _browserPolicyAppliedForCurrentSession = false;
+            }
+            catch
+            {
+                // Exit hook retries restoration.
+            }
+        }
+
         if (_hostsAppliedForCurrentSession)
         {
             try
             {
                 await _hostsGuard.RestoreAsync(HostsFileGuard.DefaultBackupPath).ConfigureAwait(false);
                 _hostsAppliedForCurrentSession = false;
-                RunOnUiThread(() => HostsStatusText = "Admin active — hosts file restored cleanly");
             }
-            catch (Exception ex)
+            catch
             {
-                RunOnUiThread(() => HostsStatusText = $"Hosts restore warning: {ex.Message}");
+                // Exit hook retries restoration.
             }
         }
-        else
+
+        RunOnUiThread(() =>
         {
-            RunOnUiThread(() => HostsStatusText = _hostsGuard.IsElevated
-                ? "Admin active — hosts-file blocking armed"
-                : "Standard mode — run as Admin for hosts-file blocking");
-        }
+            IsBrowserPolicyArmed = false;
+            BrowserPolicyStatusText = _hostsGuard.IsElevated
+                ? "Strict Browser Policy restored (HKLM · Chrome, Edge, Brave + hosts guard)"
+                : "Strict Browser Policy restored (HKCU · Chrome, Edge, Brave)";
+        });
     }
 
     private void AddApp()
@@ -432,26 +571,34 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        var trimmed = NewAppInput.Trim();
-        if (!AllowedApps.Any(existing => existing.Equals(trimmed, StringComparison.OrdinalIgnoreCase)))
+        var entry = ParseAppEntry(NewAppInput);
+        if (entry is null)
         {
-            AllowedApps.Add(trimmed);
+            return;
+        }
+
+        if (!AllowedApps.Any(a => a.ProcessName.Equals(entry.ProcessName, StringComparison.OrdinalIgnoreCase)))
+        {
+            AllowedApps.Add(BuildAppItem(entry));
+            OnPropertyChanged(nameof(AllowedAppsCount));
             PersistCurrentConfig();
         }
 
         NewAppInput = string.Empty;
     }
 
-    private void RemoveSelectedApp()
+    private void RemoveAppItem(AllowedAppItem item)
     {
-        if (IsLocked || string.IsNullOrEmpty(SelectedApp))
+        if (IsLocked)
         {
             return;
         }
 
-        AllowedApps.Remove(SelectedApp);
-        SelectedApp = null;
-        PersistCurrentConfig();
+        if (AllowedApps.Remove(item))
+        {
+            OnPropertyChanged(nameof(AllowedAppsCount));
+            PersistCurrentConfig();
+        }
     }
 
     private void AddDomain()
@@ -467,42 +614,32 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             !AllowedDomains.Any(existing => existing.Equals(normalized, StringComparison.OrdinalIgnoreCase)))
         {
             AllowedDomains.Add(normalized);
+            OnPropertyChanged(nameof(AllowedDomainsCount));
             PersistCurrentConfig();
         }
 
         NewDomainInput = string.Empty;
     }
 
-    private void RemoveSelectedDomain()
+    private void RemoveDomain(string domain)
     {
-        if (IsLocked || string.IsNullOrEmpty(SelectedDomain))
+        if (IsLocked || string.IsNullOrWhiteSpace(domain))
         {
             return;
         }
 
-        AllowedDomains.Remove(SelectedDomain);
-        SelectedDomain = null;
-        PersistCurrentConfig();
-    }
-
-    private AllowlistConfig BuildAllowlistConfig()
-    {
-        var apps = new List<AllowedAppEntry>(AllowedApps.Count);
-        foreach (var raw in AllowedApps)
+        if (AllowedDomains.Remove(domain))
         {
-            var entry = ParseAppEntry(raw);
-            if (entry is not null)
-            {
-                apps.Add(entry);
-            }
+            OnPropertyChanged(nameof(AllowedDomainsCount));
+            PersistCurrentConfig();
         }
-
-        return new AllowlistConfig
-        {
-            AllowedApps = apps,
-            AllowedDomains = [.. AllowedDomains]
-        };
     }
+
+    private AllowlistConfig BuildAllowlistConfig() => new()
+    {
+        AllowedApps = AllowedApps.Select(a => a.ToEntry()).ToList(),
+        AllowedDomains = [.. AllowedDomains]
+    };
 
     private void PersistCurrentConfig()
     {
@@ -511,6 +648,13 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _config.LastMode = _selectedMode;
         _config.LastCustomMinutes = _customMinutes;
         _stateStore.Save(_config);
+    }
+
+    private void TriggerDeepFocusRedFlash()
+    {
+        IsDeepFocusFlashing = true;
+        _deepFocusFlashTimer.Stop();
+        _deepFocusFlashTimer.Start();
     }
 
     private void RecordSlipUp()
@@ -540,14 +684,40 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _stateStore.Save(_config);
     }
 
-    private static string FormatAppEntry(AllowedAppEntry entry)
+    private static AllowedAppItem BuildAppItem(AllowedAppEntry entry)
     {
-        if (string.Equals(entry.DisplayName, entry.ProcessName, StringComparison.OrdinalIgnoreCase))
+        var resolvedPath = AppIconExtractor.ResolveExecutablePath(entry);
+        var icon = AppIconExtractor.ExtractIcon(resolvedPath);
+        return new AllowedAppItem
         {
-            return entry.ProcessName;
+            DisplayName = string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.ProcessName : entry.DisplayName,
+            ProcessName = WindowsSystemAllowlist.NormalizeProcessName(entry.ProcessName),
+            ExecutablePath = resolvedPath ?? entry.ExecutablePath,
+            Icon = icon
+        };
+    }
+
+    private static string FormatFriendlyAppName(string executablePath, string stem)
+    {
+        try
+        {
+            var versionInfo = System.Diagnostics.FileVersionInfo.GetVersionInfo(executablePath);
+            if (!string.IsNullOrWhiteSpace(versionInfo.FileDescription))
+            {
+                return versionInfo.FileDescription.Trim();
+            }
+
+            if (!string.IsNullOrWhiteSpace(versionInfo.ProductName))
+            {
+                return versionInfo.ProductName.Trim();
+            }
+        }
+        catch
+        {
+            // Fall back to executable stem.
         }
 
-        return $"{entry.DisplayName} ({entry.ProcessName})";
+        return stem;
     }
 
     private static AllowedAppEntry? ParseAppEntry(string raw)
@@ -577,7 +747,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var normalized = WindowsSystemAllowlist.NormalizeProcessName(trimmed);
         return new AllowedAppEntry
         {
-            DisplayName = trimmed,
+            DisplayName = trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? normalized : trimmed,
             ProcessName = normalized
         };
     }
@@ -595,8 +765,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (snapshot.State == SessionState.Completed)
         {
-            var wasHosting = _watcherEngine.IsRunning || _redirectServer.IsRunning || _hostsAppliedForCurrentSession;
-            StatusMessage = "Session complete — lockdown released at 00:00.";
+            var wasHosting = _watcherEngine.IsRunning
+                || _redirectServer.IsRunning
+                || _hostsAppliedForCurrentSession
+                || _browserPolicyAppliedForCurrentSession;
+            StatusMessage = "Session complete · lockdown released";
             if (wasHosting)
             {
                 RecordSessionEnded(TimeSpan.FromMinutes(_customMinutes), snapshot.BestDeepFocus);
@@ -605,6 +778,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         OnPropertyChanged(nameof(CurrentState));
+        OnPropertyChanged(nameof(SessionStateBadgeText));
         OnPropertyChanged(nameof(IsLocked));
         OnPropertyChanged(nameof(IsConfigEditable));
         OnPropertyChanged(nameof(IsStrictStopwatchActive));
@@ -612,6 +786,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         RemoveAppCommand.RaiseCanExecuteChanged();
         AddDomainCommand.RaiseCanExecuteChanged();
         RemoveDomainCommand.RaiseCanExecuteChanged();
+        SetPresetMinutesCommand.RaiseCanExecuteChanged();
         StartLockdownCommand.RaiseCanExecuteChanged();
     }
 
@@ -636,7 +811,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         _disposed = true;
         _tickTimer.Stop();
-        EmergencyRestoreHostsSync();
+        _deepFocusFlashTimer.Stop();
+        EmergencyRestoreSystemStateSync();
         _watcherEngine.Dispose();
         _redirectServer.Dispose();
         _ipcServer.Dispose();
