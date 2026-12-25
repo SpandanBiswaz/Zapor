@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Fallback\blocked-offline.html" LogicalName="Zapor.Network.Fallback.blocked-offline.html" />
     <None Update="Fallback\blocked-offline.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

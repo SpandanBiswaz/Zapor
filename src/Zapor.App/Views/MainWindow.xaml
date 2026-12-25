@@ -2,10 +2,10 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ZAPOR"
-        Width="900"
-        Height="640"
-        MinWidth="760"
-        MinHeight="540"
+        Width="940"
+        Height="690"
+        MinWidth="780"
+        MinHeight="580"
         Background="{StaticResource BgBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         WindowStartupLocation="CenterScreen"
@@ -19,7 +19,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Minimal Header with Logo Placeholder Slot -->
+        <!-- Minimal Header with Stylized Purple Z Mark -->
         <Grid Grid.Row="0" Margin="0,0,0,20">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -27,20 +27,18 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Logo Placeholder: swap Border contents with Zapor bolt/lock SVG or Image later -->
-            <Border x:Name="LogoPlaceholderSlot"
-                    Grid.Column="0"
+            <Border Grid.Column="0"
                     Width="44"
                     Height="44"
-                    CornerRadius="8"
-                    Background="{StaticResource SurfaceElevatedBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    CornerRadius="10"
+                    Background="{StaticResource AccentTintBrush}"
+                    BorderBrush="{StaticResource AccentBrush}"
                     BorderThickness="1"
                     Margin="0,0,14,0">
-                <TextBlock Text="LOGO"
-                           FontSize="10"
-                           FontWeight="SemiBold"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                <TextBlock Text="Z"
+                           FontSize="24"
+                           FontWeight="ExtraBold"
+                           Foreground="{StaticResource AccentHoverBrush}"
                            HorizontalAlignment="Center"
                            VerticalAlignment="Center" />
             </Border>
@@ -55,11 +53,18 @@
                            Foreground="{StaticResource TextSecondaryBrush}" />
             </StackPanel>
 
-            <TextBlock Grid.Column="2"
-                       Text="{Binding StatusMessage}"
-                       FontSize="12"
-                       Foreground="{StaticResource AccentBrush}"
-                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusMessage}"
+                           FontSize="12"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource AccentHoverBrush}"
+                           HorizontalAlignment="Right" />
+                <TextBlock Text="{Binding HostsStatusText}"
+                           FontSize="11"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           HorizontalAlignment="Right"
+                           Margin="0,3,0,0" />
+            </StackPanel>
         </Grid>
 
         <!-- Dual Timers Display -->
@@ -90,10 +95,20 @@
 
             <Border Grid.Column="2" Style="{StaticResource SurfaceCard}">
                 <StackPanel>
-                    <TextBlock Text="DEEP FOCUS TIME"
-                               FontSize="11"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
+                    <DockPanel>
+                        <TextBlock Text="DEEP FOCUS TIME"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   DockPanel.Dock="Left" />
+                        <TextBlock FontSize="11"
+                                   FontFamily="Cascadia Code, Consolas"
+                                   Foreground="{StaticResource AccentHoverBrush}"
+                                   HorizontalAlignment="Right">
+                            <Run Text="Best: " />
+                            <Run Text="{Binding BestDeepFocusDisplay, Mode=OneWay}" />
+                        </TextBlock>
+                    </DockPanel>
                     <TextBlock Text="{Binding DeepFocusDisplay}"
                                FontFamily="Cascadia Code, Consolas"
                                FontSize="42"
@@ -114,6 +129,7 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
                 <DockPanel Grid.Row="0" Margin="0,0,0,14">
@@ -155,15 +171,23 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0"
-                                   Text="Allowed Apps"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Margin="0,0,0,8" />
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="Allowed Apps"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       DockPanel.Dock="Left" />
+                            <Button Style="{StaticResource SecondaryButton}"
+                                    Content="Remove"
+                                    Padding="10,3"
+                                    FontSize="11"
+                                    HorizontalAlignment="Right"
+                                    Command="{Binding RemoveAppCommand}" />
+                        </DockPanel>
 
                         <ListBox Grid.Row="1"
                                  Style="{StaticResource DarkListBox}"
                                  ItemsSource="{Binding AllowedApps}"
+                                 SelectedItem="{Binding SelectedApp}"
                                  IsEnabled="{Binding IsConfigEditable}" />
 
                         <Grid Grid.Row="2" Margin="0,8,0,0">
@@ -191,15 +215,23 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0"
-                                   Text="Allowed Domains"
-                                   FontSize="13"
-                                   FontWeight="SemiBold"
-                                   Margin="0,0,0,8" />
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="Allowed Domains"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       DockPanel.Dock="Left" />
+                            <Button Style="{StaticResource SecondaryButton}"
+                                    Content="Remove"
+                                    Padding="10,3"
+                                    FontSize="11"
+                                    HorizontalAlignment="Right"
+                                    Command="{Binding RemoveDomainCommand}" />
+                        </DockPanel>
 
                         <ListBox Grid.Row="1"
                                  Style="{StaticResource DarkListBox}"
                                  ItemsSource="{Binding AllowedDomains}"
+                                 SelectedItem="{Binding SelectedDomain}"
                                  IsEnabled="{Binding IsConfigEditable}" />
 
                         <Grid Grid.Row="2" Margin="0,8,0,0">
@@ -219,6 +251,22 @@
                         </Grid>
                     </Grid>
                 </Grid>
+
+                <!-- Enforcement Settings -->
+                <Border Grid.Row="2"
+                        Margin="0,14,0,0"
+                        Padding="12,10"
+                        CornerRadius="8"
+                        Background="{StaticResource SurfaceElevatedBrush}"
+                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                        BorderThickness="1">
+                    <CheckBox Content="Enforce Fullscreen on Locked Window (trigger BLOCKED! if you exit fullscreen or unmaximize)"
+                              IsChecked="{Binding EnforceFullscreenOnLockedWindow}"
+                              IsEnabled="{Binding IsConfigEditable}"
+                              Foreground="{StaticResource TextPrimaryBrush}"
+                              FontSize="12"
+                              Cursor="Hand" />
+                </Border>
             </Grid>
         </Border>
 
@@ -253,11 +301,26 @@
                                  IsEnabled="{Binding IsConfigEditable}" />
                 </StackPanel>
 
-                <!-- No easy Quit button during active lockdown. -->
-                <Button Grid.Column="1"
-                        Style="{StaticResource PrimaryButton}"
-                        Content="Start Lockdown"
-                        Command="{Binding StartLockdownCommand}" />
+                <!-- No easy Quit button during active Custom Timer lockdown. -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button Content="End Stopwatch"
+                            Click="OnStrictStopClicked"
+                            Margin="0,0,10,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStrictStopwatchActive}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Style="{StaticResource PrimaryButton}"
+                            Content="Start Lockdown"
+                            Command="{Binding StartLockdownCommand}" />
+                </StackPanel>
             </Grid>
         </Border>
     </Grid>

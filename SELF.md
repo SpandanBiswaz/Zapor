@@ -6,35 +6,38 @@
 
 ## Current Phase
 
-**v1.0 — Windows Base Scaffold + Live Web Site (`zapor.pages.dev`)**
+**Windows v1.0.0 (`v1.0.0-win`) + Android v0.3.0 (`v0.3.0`) + Live Web Site (`zapor.pages.dev`)**
 
-- Solution scaffold (`Zapor.Core`, `Zapor.Watcher`, `Zapor.Network`, `Zapor.App`) is in place as clean `.NET 8` architecture & stubs.
-- Static website (`web-blocked/`) is upgraded with the custom purple **Z** logo, full landing page, interactive Test Block preview, upgraded `/blocked` screen, and strict CSP headers.
-- No `.exe` builds or native Windows enforcement hooks have been implemented yet.
+- **Windows Enforcement (`src/`)** is live and published as a standalone single-file executable (`Zapor-v1.0.0-win-x64.exe`):
+  - `Zapor.Watcher`: Real Win32 polling (`GetForegroundWindow`, `GetWindowThreadProcessId`, `IsIconic`, `GetWindowRect`, `MonitorFromWindow`, `GetMonitorInfo`, `EnumChildWindows`, `Process.GetProcessById`, `QueryFullProcessImageName`).
+  - **OS / Microsoft Auto-Allow (`WindowsSystemAllowlist`):** Automatically allows Zapor itself, windowless background services, 36 core Windows/Microsoft OS shell & service processes, and non-bypass `System32`/`SysWOW64` binaries. Keeps `Taskmgr`, `regedit`, `SystemSettings` (unwrapped from `ApplicationFrameHost`), terminals (`cmd`, `powershell`, `pwsh`, `wt`), `mmc`, `control`, and non-allowlisted browsers (`msedge`, Chrome, Firefox, etc.) blocked unless explicitly added to the Allowlist.
+  - **Minimize & Fullscreen Detection:** Tracks the active locked study window handle (`HWND`), immediately triggers `BLOCKED!` on minimize (`IsIconic`), and optionally detects exiting fullscreen/maximized bounds when **Enforce Fullscreen on Locked Window** is enabled (~800ms anti-loop debounce).
+  - **IPC (`ZaporLockPipe`):** Named-pipe server in `Zapor.App` receives block notifications from `Zapor.Watcher` (both in-process and standalone Windows Service modes) and `Zapor.Network`, pops the fullscreen Alt+Tab-resistant `BLOCKED!` overlay, and resets **Deep Focus Time** to `00:00` via `DualTimerEngine.OnBlocked()`.
+  - **`Zapor.Network`:** `TcpListener`-based loopback redirector on `127.0.0.1:47891` serving HTTP 302 redirects to `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1` with embedded offline fallback (`blocked-offline.html`), 2s per-domain cooldown, and atomic elevated `hosts` file guard with guaranteed backup/restore + crash recovery.
+  - **`Zapor.App`:** Atomic JSON config & records persistence at `%AppData%\Zapor\config.json`, read-only Allowlist/Settings while locked, close prevention (`CustomTimer` locked until `00:00`, `StrictStopwatch` requires `StrictStopDialog`), and **Return to Allowed App** / **Back to Zapor** overlay buttons.
+- **Android (`android/`):** v0.3.0 released on GitHub Releases (`v0.3.0`).
+- **Static Website (`web-blocked/`):** Live on `zapor.pages.dev` with strict CSP headers (untouched by Windows v1.0.0 work).
 
 ## Commit History
 
 - `681af4e` — `chore: initialize Zapor v1.0 Windows base scaffold and Cloudflare Pages site`
-- *(Pending)* — Purple accent switch across web/WPF/C#, custom purple Z logo & favicon integration, upgraded `web-blocked/` landing page & `/blocked` screen, 7 synchronized rotating roast messages, Russian text removal, and Kazhdyy-style docs (`README.md`, `AGENTS.md`, `SELF.md`).
+- `4f6d0fb` — `feat(android): release v0.3 with app icons, default apps, return chooser, streaks, and achievements`
+- `63cfaa6` — `docs: enliven README and add MIT license`
+- `v1.0.0-win` — `feat(windows): implement watcher, loopback redirector, minimize/fullscreen guard, docs, and v1.0.0 exe`
 
 ## Key Design Decisions
 
-1. **Purple Accent Palette:** Switched from initial `#3B82F6` blue to `#8B5CF6` primary purple (`#A78BFA` hover/glow, `rgba(139, 92, 246, 0.14)` subtle tint) on `#111318` / `#14171D` / `#1C2029` / `#262B36` dark slate to match the custom purple **Z** logo.
-2. **No Russian Text:** Removed `Запор` / `(Запор)` across titles, UI copy, constants, and docs — brand is strictly **`ZAPOR`**.
+1. **Purple Accent Palette:** `#8B5CF6` primary purple (`#A78BFA` hover/glow, `rgba(139, 92, 246, 0.14)` subtle tint) on `#111318` / `#14171D` / `#1C2029` / `#262B36` dark slate across Web, Windows WPF, Offline Fallback, and Android.
+2. **Zero Russian Text:** Brand is strictly **`ZAPOR`** everywhere.
 3. **Dual-Timer Rules:**
    - **Current Focus Time** keeps running across distractions (`CustomTimer` counts down; `StrictStopwatch` counts up).
-   - **Deep Focus Time** resets straight to `00:00` whenever a blocked domain or app triggers.
+   - **Deep Focus Time** resets straight to `00:00` whenever a blocked app, minimized/un-fullscreened window, or blocked domain triggers.
 4. **Spandan Roast Copy:** Canonical `BLOCKED!` headline, `"Spandan thinks it's bad to be distracted"` sub-message, and 7 rotating roasts kept in sync across `RoastMessages.cs`, `web-blocked/assets/blocked.js`, and `blocked-offline.html`.
-5. **Security & Zero Bloat:**
-   - `web-blocked/` uses zero build tooling, zero inline scripts/styles, `textContent` only, and strict CSP in `web-blocked/_headers`.
-   - `wrangler.toml` stays at the repository root so it is never publicly served.
-   - Fonts use CSP-safe, offline-ready local/system stacks (`Space Grotesk` / `Plus Jakarta Sans` + `JetBrains Mono` / `Cascadia Code`).
+5. **Single-File Windows Architecture:** `Zapor.App` references `Zapor.Core`, `Zapor.Network` (with embedded `blocked-offline.html`), and `Zapor.Watcher` so the standalone `Zapor-v1.0.0-win-x64.exe` delivers full enforcement out of the box without requiring separate files or a Windows Service install.
+6. **Non-Destructive Hosts Guard Safety:** Only writes `hosts` when elevated as Administrator, snapshots to `%AppData%\Zapor\hosts.backup` without overwriting un-restored backups, writes atomically, and restores on session end, `ProcessExit`, `OnExit`, `DispatcherUnhandledException`, and next startup.
 
 ## Open Tasks (Next Up)
 
-- [ ] **`Zapor.Watcher` real hooks:** Implement active window/process monitoring, IPC named-pipe notifications (`Zapor.Watcher.Ipc.v1`), and Windows Service auto-restart recovery.
-- [ ] **`Zapor.Network` loopback redirect:** Implement hosts-file guard and local `127.0.0.1:47891` HTTP redirector to `https://zapor.pages.dev/blocked?site=<domain>&deep_reset=1` with `blocked-offline.html` fallback.
-- [ ] **WPF desktop polish:** Drop the processed Zapor logo image into `MainWindow.xaml` (`LogoPlaceholderSlot`) and wire live `DualTimerEngine` bindings.
-- [ ] **Firebase Firestore sync:** Connect `IFirebaseSyncService` for cross-platform allowlist, lock state, and Deep Focus streak sync (Windows ↔ Android).
-- [ ] **GitHub Releases auto-updater:** Wire `IAutoUpdateService` once the first signed `.exe` release is ready.
-- [ ] **Android companion app:** Build mobile lockdown client synced with the Windows schema.
+- [ ] **Cross-Platform Sync:** Connect `IFirebaseSyncService` for live Firestore sync of allowlist, lock state, and Deep Focus streaks (Windows ↔ Android).
+- [ ] **GitHub Releases Auto-Updater:** Wire `IAutoUpdateService` against `v*-win` releases.
+- [ ] **Code Signing / Installer (Optional):** Evaluate signing `Zapor-v1.0.0-win-x64.exe` and optional `ZaporWatcherService` installer script.

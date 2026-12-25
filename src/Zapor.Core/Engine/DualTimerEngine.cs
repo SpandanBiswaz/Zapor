@@ -70,6 +70,12 @@ public sealed class DualTimerEngine
         _slipUpCount++;
     }
 
+    /// <summary>
+    /// Called whenever a blocked app, minimized/un-fullscreened window, or disallowed domain triggers.
+    /// Immediately resets Deep Focus Time to 00:00 without affecting Current Focus Time.
+    /// </summary>
+    public void OnBlocked() => ResetDeepFocus();
+
     public void Stop()
     {
         if (!_isRunning)
